@@ -163,7 +163,7 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
 
 
 @app.post("/upload", response_class=HTMLResponse)
-def upload(request: Request, file: UploadFile = File(...)):
+def upload(request: Request, file: UploadFile = File(...), engine: str = Form(default="tesseract")):
     """Read a menu photo with OCR, then show a review page.
 
     This is a plain `def` (not `async def`) on purpose: FastAPI runs it in a
@@ -231,7 +231,7 @@ def upload(request: Request, file: UploadFile = File(...)):
         extract_fn = global_fn
 
     try:
-        ocr_result = extract_fn(bytes(data))
+        ocr_result = extract_fn(bytes(data), engine=engine)
     except OcrUnavailableError:
         raise HTTPException(
             status_code=503,

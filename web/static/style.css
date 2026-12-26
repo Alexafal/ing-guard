@@ -377,3 +377,16 @@ input[type="file"] {
   border-radius: var(--radius);
   margin-bottom: var(--space-2);
 }
+
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  color: var(--text);
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-2);
+}

@@ -31,6 +31,17 @@ def _is_gibberish(name: str) -> bool:
         return True
     if sum(1 for ch in name if ch.isdigit()) >= 4:
         return True
+    # Drop lines with no vowel (usually OCR junk).
+    if not any(ch in "aeiou" for ch in name.lower()):
+        return True
+    # Drop common menu section headers.
+    headers = {
+        "appetizers", "appetiser", "soup", "soups", "fried rice", "chop suey",
+        "chow fun", "egg foo young", "desserts", "beverages", "sides",
+        "entrees", "mains", "specials",
+    }
+    if name.strip().lower() in headers:
+        return True
     return False
 
 

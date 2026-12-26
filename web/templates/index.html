@@ -19,6 +19,12 @@
   <div class="divider" role="separator"><span>or</span></div>
 
   <form method="post" action="/upload" enctype="multipart/form-data" class="upload-form" id="upload-form" novalidate>
+    <label for="engine">Scan method</label>
+    <select id="engine" name="engine">
+      <option value="tesseract">Tesseract (local)</option>
+      <option value="rapidocr">RapidOCR (local, better)</option>
+      <option value="gemini">Gemini (cloud, best)</option>
+    </select>
     <label for="photo">Upload a photo of a menu</label>
     <input id="photo" name="file" type="file" accept="image/*" capture="environment" required>
     <img id="photo-preview" class="photo-preview is-hidden" alt="Selected photo preview">

@@ -149,7 +149,95 @@ def _extract_rapidocr(image_bytes: bytes) -> OcrResult:
     )
 
 
-def extract_text(image_bytes: bytes) -> OcrResult:
+def _extract_gemini(image_bytes: bytes) -> OcrResult:
+    """Use Google Gemini vision to read a menu photo."""
+    import base64
+
+    api_key = _setting("GEMINI_API_KEY", None)
+    if not api_key:
+        raise OcrUnavailableError(
+            "Gemini API key is not set. Add GEMINI_API_KEY to .env."
+        )
+    model = _setting("GEMINI_MODEL", "gemini-1.5-flash")
+
+    # Detect mime type from the bytes.
+    mime_type = "image/jpeg"
+    try:
+        probe = Image.open(io.BytesIO(image_bytes))
+        fmt = (probe.format or "JPEG").upper()
+        probe.close()
+        if fmt == "PNG":
+            mime_type = "image/png"
+        elif fmt == "WEBP":
+            mime_type = "image/webp"
+        elif fmt in ("JPG", "JPEG"):
+            mime_type = "image/jpeg"
+    except Exception:
+        pass
+
+    encoded = base64.b64encode(image_bytes).decode("ascii")
+    prompt = (
+        "Read this menu photo. Return only the list of dish names, one per line. "
+        "Do not include prices, headings, phone numbers, or descriptions. "
+        "If a dish has a description, put it after the name with ' - '."
+    )
+
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{model}:generateContent?key={api_key}"
+    )
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": mime_type, "data": encoded}},
+                ]
+            }
+        ]
+    }
+
+    try:
+        import httpx
+    except ImportError as error:
+        raise OcrUnavailableError(
+            "httpx is not installed. Run: pip install httpx"
+        ) from error
+
+    try:
+        with httpx.Client(timeout=60) as client:
+            response = client.post(url, json=payload)
+    except Exception as error:
+        raise OcrError(f"Gemini request failed: {error}") from error
+
+    if response.status_code != 200:
+        raise OcrError(
+            f"Gemini request failed ({response.status_code}): {response.text[:200]}"
+        )
+
+    try:
+        data = response.json()
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+    except Exception as error:
+        raise OcrError(f"Could not read Gemini response: {error}") from error
+
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    text = "\n".join(lines)
+
+    warnings: List[str] = []
+    if not lines:
+        warnings.append("No text found in the image. Retake the photo in better light.")
+
+    return OcrResult(
+        text=text,
+        mean_confidence=0.0,
+        low_confidence_ratio=0.0,
+        warnings=warnings,
+        source="ocr",
+    )
+
+
+def extract_text(image_bytes: bytes, engine: str | None = None) -> OcrResult:
     """Turn image bytes into text using Tesseract.
 
     The image is decoded in memory only. It is never written to disk and
@@ -189,9 +277,13 @@ def extract_text(image_bytes: bytes) -> OcrResult:
     except Exception as error:
         raise OcrError(f"Could not read image: {error}") from error
 
-    engine_name = str(_setting("OCR_ENGINE", "tesseract")).lower()
+    if engine is None:
+        engine = _setting("OCR_ENGINE", "tesseract")
+    engine_name = str(engine).lower()
     if engine_name == "rapidocr":
         return _extract_rapidocr(image_bytes)
+    if engine_name == "gemini":
+        return _extract_gemini(image_bytes)
 
     cmd = _ensure_tesseract()
 
