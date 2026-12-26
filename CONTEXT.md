@@ -16,3 +16,10 @@ PROJECT UPDATE: Multilingual + personalisation. Rules:
   text stored by default, account deletion + export required before launch.
 - No machine translation of menu text in the matching path.
 Prompt: multi-category expansion
+
+PROJECT UPDATE: Slice 8 local personalisation. Rules:
+- Profiles live in the browser (localStorage), versioned JSON with migration.
+- Strictness changes wording/order only; never downgrades a verdict.
+- Custom terms are add-only DIRECT-tier flags; never suppress built-in triggers.
+- No regex compilation of user input (ReDoS-safe, escaped).
+- Server receives profile settings per request, validates, stores nothing.

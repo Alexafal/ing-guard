@@ -66,6 +66,48 @@ def test_highlight_overlapping_does_not_break_markup():
     assert "<mark>garlic</mark>" in html or "<mark>garlic " in html or "<mark>" in html
 
 
+def test_api_scan_accepts_custom_terms():
+    response = client.post(
+        "/api/scan",
+        json={
+            "items": [{"name": "Coriander Rice", "description": ""}],
+            "categories": ["allium"],
+            "custom_terms": ["coriander"],
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    match = data["results"][0]["matches"][0]
+    assert match["term"] == "coriander"
+    assert match["category"] == "custom"
+
+
+def test_api_scan_rejects_too_many_custom_terms():
+    response = client.post(
+        "/api/scan",
+        json={
+            "items": [{"name": "Rice", "description": ""}],
+            "categories": ["allium"],
+            "custom_terms": [f"t{i}" for i in range(31)],
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_xss_in_custom_term_is_escaped():
+    payload = "<script>alert(1)</script>"
+    response = client.post(
+        "/",
+        data={
+            "menu_text": payload + " rice",
+            "categories": ["allium"],
+            "custom_terms": payload,
+        },
+    )
+    assert response.status_code == 200
+    assert "<script>alert(1)</script>" not in response.text
+
+
 def test_health_still_ok():
     response = client.get("/health")
     assert response.status_code == 200

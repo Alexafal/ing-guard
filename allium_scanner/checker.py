@@ -329,12 +329,12 @@ def _build_message(verdict: Verdict, matches: tuple) -> str:
     if verdict is Verdict.RISKY:
         direct = [match for match in active if match.tier is Tier.DIRECT]
         terms = _unique_terms(direct)
-        return f"Direct allium ingredient found: {terms}. Verify with the kitchen."
+        return f"Flagged ingredient found: {terms}. Verify with the kitchen."
 
     if verdict is Verdict.CHECK:
         if active:
             terms = _unique_terms(active)
-            message = f"Possible allium trigger: {terms}. Verify with the kitchen."
+            message = f"Possible trigger: {terms}. Verify with the kitchen."
             if negated:
                 message += (
                     f" Menu also claims no {_unique_terms(negated)}, which is not proof."
@@ -405,12 +405,89 @@ def _normalize_categories(categories) -> tuple[str, ...]:
     return tuple(selected)
 
 
+CUSTOM_MAX_TERMS = 30
+CUSTOM_MAX_LEN = 40
+
+
+def _normalize_custom_terms(custom_terms) -> tuple[str, ...]:
+    """Validate and normalize user-supplied custom flag terms."""
+    if custom_terms is None:
+        return ()
+    if isinstance(custom_terms, str):
+        custom_terms = [custom_terms]
+    selected = []
+    for raw in custom_terms:
+        if not isinstance(raw, str):
+            raise ValueError(
+                "Custom terms must be strings."
+            )
+        term = raw.strip()
+        if not term:
+            raise ValueError("Custom terms must not be empty.")
+        if len(term) > CUSTOM_MAX_LEN:
+            raise ValueError(
+                f"Custom term is too long ({len(term)} chars). "
+                f"The limit is {CUSTOM_MAX_LEN} characters."
+            )
+        if any(
+            unicodedata.category(char).startswith("C") for char in term
+        ):
+            raise ValueError("Custom terms must not contain control characters.")
+        if term not in selected:
+            selected.append(term)
+    if len(selected) > CUSTOM_MAX_TERMS:
+        raise ValueError(
+            f"Too many custom terms ({len(selected)}). "
+            f"The limit is {CUSTOM_MAX_TERMS}."
+        )
+    return tuple(selected)
+
+
+def _scan_custom_terms(text: str, custom_terms: tuple[str, ...]) -> tuple[Match, ...]:
+    """Match user terms as DIRECT-tier flags. Never compiles user input."""
+    found_hits = []
+    remaining = text
+    for term in custom_terms:
+        normalized = _normalize(term)
+        if not normalized.strip():
+            continue
+        if _is_unspaced_text(normalized):
+            pattern = re.compile(re.escape(normalized))
+        else:
+            pattern = re.compile(
+                r"(?<!\w)" + re.escape(normalized) + r"(?!\w)"
+            )
+        spans = []
+        for found in pattern.finditer(remaining):
+            start, end = found.span()
+            spans.append((start, end))
+            negated = _is_negated(text, start, end)
+            found_hits.append(
+                (
+                    start,
+                    Match(
+                        term=term,
+                        tier=Tier.DIRECT,
+                        reason="your custom term",
+                        category="custom",
+                        negated=negated,
+                        start=start,
+                        end=end,
+                    ),
+                )
+            )
+        remaining = _mask_spans(remaining, spans)
+    found_hits.sort(key=lambda item: item[0])
+    return tuple(match for _start, match in found_hits)
+
+
 def scan(
     dish: str,
     description: str = "",
     source: str = "text",
     categories=("allium",),
     hint_languages=(),
+    custom_terms=(),
 ) -> ScanResult:
     """Scan a dish name and an optional description for strict-ingredient triggers."""
     for name, value in (("dish", dish), ("description", description)):
@@ -429,6 +506,7 @@ def scan(
         )
 
     selected = _normalize_categories(categories)
+    custom = _normalize_custom_terms(custom_terms)
     text = _normalize(combined)
     category_results = {}
     all_matches = []
@@ -437,6 +515,14 @@ def scan(
         result = _scan_one_category(text, category_key)
         category_results[category_key] = result
         all_matches.extend(result.matches)
+
+    if custom:
+        custom_matches = _scan_custom_terms(text, custom)
+        custom_verdict = _decide_verdict(custom_matches)
+        category_results["custom"] = CategoryResult(
+            category="custom", verdict=custom_verdict, matches=custom_matches,
+        )
+        all_matches.extend(custom_matches)
 
     all_matches.sort(key=lambda match: match.start)
     matches = tuple(all_matches)

@@ -16,7 +16,9 @@ from markupsafe import Markup, escape
 from pydantic import BaseModel, Field
 
 from allium_scanner import MenuItem, parse_menu_text, scan_menu
-from allium_scanner.checker import MAX_INPUT_CHARS, scan as scan_text
+from allium_scanner.checker import (
+    MAX_INPUT_CHARS, _normalize_custom_terms, scan as scan_text,
+)
 from allium_scanner.ocr import OcrError, OcrUnavailableError
 from allium_scanner.languages import LANGUAGES, TESSERACT_CODES
 from allium_scanner.triggers import REGISTRY
@@ -156,6 +158,7 @@ def scan_form(
     ocr: str = Form(default=""),
     categories: list[str] = Form(default=[]),
     menu_languages: list[str] = Form(default=[]),
+    custom_terms: str = Form(default=""),
 ):
     menu_text = menu_text or ""
     empty = not menu_text.strip()
@@ -172,6 +175,19 @@ def scan_form(
         selected = ["allium"]
         error = str(exc)
     selected_languages = _selected_languages(menu_languages)
+    custom_list = [
+        line.strip() for line in custom_terms.splitlines() if line.strip()
+    ]
+
+    # Accept one term per line or comma-separated.
+    expanded = []
+    for item in custom_list:
+        expanded.extend(part.strip() for part in item.split(",") if part.strip())
+    try:
+        selected_custom = _normalize_custom_terms(expanded)
+    except ValueError as exc:
+        selected_custom = ()
+        error = str(exc)
 
     if empty:
         return templates.TemplateResponse(
@@ -204,6 +220,7 @@ def scan_form(
                     source="ocr" if from_ocr else "text",
                     categories=selected,
                     hint_languages=selected_languages,
+                    custom_terms=selected_custom,
                 )
             except ValueError as exc:
                 error = str(exc)
@@ -268,6 +285,7 @@ def scan_form(
                             chunk, "", source="ocr" if from_ocr else "text",
                             categories=selected,
                             hint_languages=selected_languages,
+                            custom_terms=selected_custom,
                         )
                     except (TypeError, ValueError):
                         safety_result = None
@@ -459,6 +477,7 @@ class ItemIn(BaseModel):
 class ScanRequest(BaseModel):
     items: list[ItemIn] = Field(..., min_length=1, max_length=MAX_ITEMS)
     categories: list[str] = Field(default=["allium"])
+    custom_terms: list[str] = Field(default_factory=list)
 
 
 @app.get("/health")
@@ -491,7 +510,13 @@ def api_scan(request: ScanRequest):
     ]
 
     try:
-        results = scan_menu(menu_items, categories=selected)
+        try:
+            selected_custom = _normalize_custom_terms(request.custom_terms)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+        results = scan_menu(
+            menu_items, categories=selected, custom_terms=selected_custom,
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

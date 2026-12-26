@@ -83,6 +83,7 @@ def scan_menu(
     source: str = "text",
     categories=("allium",),
     hint_languages=(),
+    custom_terms=(),
 ) -> List[ItemResult]:
     """Scan many menu items. One bad item does not crash the whole scan."""
     if len(items) > MAX_ITEMS:
@@ -96,6 +97,7 @@ def scan_menu(
             scan_result = scan(
                 item.name, item.description, source=source,
                 categories=categories, hint_languages=hint_languages,
+                custom_terms=custom_terms,
             )
         except Exception as error:
             combined = ", ".join(
