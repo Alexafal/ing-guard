@@ -1,0 +1,15 @@
+# Secrets and local config
+.env
+
+# Virtual environments
+.venv/
+venv/
+
+# Python and test caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local databases and OS clutter
+*.sqlite
+.DS_Store
