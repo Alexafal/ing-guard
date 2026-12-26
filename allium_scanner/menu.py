@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import List
 
@@ -15,7 +16,7 @@ _PRICE_PATTERNS = (
     re.compile(r"\s*Rp\s*[\d][\d.,]*\s*$", re.IGNORECASE),
     re.compile(r"\s*\$\s*[\d][\d.,]*\s*$"),
     re.compile(r"\s*\d+(?:\.\d+)?k\s*$", re.IGNORECASE),
-    re.compile(r"\s*\d+(?:\.\d+)?\s*$"),
+    re.compile(r"\s*\d{2,}(?:\.\d+)?\s*$"),
 )
 
 
@@ -31,9 +32,11 @@ def _is_gibberish(name: str) -> bool:
         return True
     if sum(1 for ch in name if ch.isdigit()) >= 4:
         return True
-    # Drop lines with no vowel (usually OCR junk).
-    if not any(ch in "aeiou" for ch in name.lower()):
-        return True
+    # Drop lines with no vowel (usually OCR junk). Only apply to Latin
+    # script text; other scripts (Thai, Chinese, ...) have no aeiou.
+    if any(ch.isalpha() and "LATIN" in unicodedata.name(ch, "") for ch in name):
+        if not any(ch in "aeiou" for ch in name.lower()):
+            return True
     # Drop common menu section headers.
     headers = {
         "appetizers", "appetiser", "soups", "desserts", "beverages",
@@ -94,7 +97,7 @@ def scan_menu(
                 item.name, item.description, source=source,
                 categories=categories, hint_languages=hint_languages,
             )
-        except (TypeError, ValueError) as error:
+        except Exception as error:
             combined = ", ".join(
                 part for part in (item.name.strip(), item.description.strip()) if part
             )

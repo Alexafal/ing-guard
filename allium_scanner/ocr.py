@@ -581,10 +581,65 @@ def extract_text(image_bytes: bytes, engine: str | None = None, columns=None, la
     except Exception as error:
         raise OcrError(f"Could not read image: {error}") from error
 
-    if engine_name == "rapidocr":
-        return _extract_rapidocr(image_bytes, columns=columns)
-    if engine_name == "gemini":
-        return _extract_gemini(image_bytes, columns=columns)
+    if engine_name in ("rapidocr", "gemini"):
+        # Honor column splitting for these backends too: split the image
+        # into strips and OCR each one, then merge the results.
+        strips = None
+        try:
+            with Image.open(io.BytesIO(image_bytes)) as raw:
+                image = ImageOps.exif_transpose(raw)
+                strips = split_columns(image, columns=columns)
+        except Exception:
+            strips = None
+        if not strips or len(strips) <= 1:
+            if engine_name == "rapidocr":
+                return _extract_rapidocr(image_bytes, columns=None)
+            return _extract_gemini(image_bytes, columns=None)
+
+        extract_fn = (
+            _extract_rapidocr if engine_name == "rapidocr"
+            else _extract_gemini
+        )
+        texts = []
+        confidences = []
+        low_ratios = []
+        warnings = []
+        column_texts = []
+        mean_confs = []
+        for strip in strips:
+            buffer = io.BytesIO()
+            strip.convert("RGB").save(buffer, format="PNG")
+            strip_bytes = buffer.getvalue()
+            result = extract_fn(strip_bytes, columns=None)
+            if result.text.strip():
+                texts.append(result.text.strip())
+                column_texts.append(result.text.strip())
+            if result.mean_confidence:
+                mean_confs.append(result.mean_confidence)
+            low_ratios.append(result.low_confidence_ratio)
+            warnings.extend(result.warnings)
+        merged_text = "\n\n".join(texts)
+        merged_conf = (
+            sum(mean_confs) / len(mean_confs) if mean_confs else 0.0
+        )
+        merged_low = (
+            sum(low_ratios) / len(low_ratios) if low_ratios else 0.0
+        )
+        # De-duplicate warnings while keeping order.
+        seen = set()
+        unique_warnings = []
+        for warning in warnings:
+            if warning not in seen:
+                seen.add(warning)
+                unique_warnings.append(warning)
+        return OcrResult(
+            text=merged_text,
+            mean_confidence=merged_conf,
+            low_confidence_ratio=merged_low,
+            warnings=unique_warnings,
+            source="ocr",
+            column_texts=column_texts,
+        )
 
     cmd = _ensure_tesseract()
 

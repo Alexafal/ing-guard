@@ -16,7 +16,7 @@ from markupsafe import Markup, escape
 from pydantic import BaseModel, Field
 
 from allium_scanner import MenuItem, parse_menu_text, scan_menu
-from allium_scanner.checker import scan as scan_text
+from allium_scanner.checker import MAX_INPUT_CHARS, scan as scan_text
 from allium_scanner.ocr import OcrError, OcrUnavailableError
 from allium_scanner.languages import LANGUAGES, TESSERACT_CODES
 from allium_scanner.triggers import REGISTRY
@@ -255,18 +255,26 @@ def scan_form(
                 )
 
                 # Safety net: scan the full raw text as one block. A grouping
-                # error cannot hide a trigger that appears anywhere.
+                # error cannot hide a trigger that appears anywhere. Long text
+                # is scanned in chunks so the per-input limit does not hide
+                # triggers in the tail.
                 safety_matches = []
-                try:
-                    safety_result = scan_text(
-                        menu_text, "", source="ocr" if from_ocr else "text",
-                        categories=selected,
-                        hint_languages=selected_languages,
-                    )
-                except (TypeError, ValueError):
-                    safety_result = None
-                if safety_result is not None:
-                    safety_coverage_warning = safety_result.coverage_warning
+                safety_coverage_warning = ""
+                chunk_size = MAX_INPUT_CHARS
+                for offset in range(0, len(menu_text), chunk_size):
+                    chunk = menu_text[offset:offset + chunk_size]
+                    try:
+                        safety_result = scan_text(
+                            chunk, "", source="ocr" if from_ocr else "text",
+                            categories=selected,
+                            hint_languages=selected_languages,
+                        )
+                    except (TypeError, ValueError):
+                        safety_result = None
+                    if safety_result is None:
+                        continue
+                    if not safety_coverage_warning:
+                        safety_coverage_warning = safety_result.coverage_warning
                     for m in safety_result.matches:
                         safety_matches.append(
                             {
