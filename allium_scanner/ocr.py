@@ -11,6 +11,7 @@ OcrUnavailableError with a helpful message instead of a raw traceback.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import shutil
 from dataclasses import dataclass, field
@@ -85,6 +86,69 @@ def _ensure_tesseract() -> str:
     )
 
 
+def _extract_rapidocr(image_bytes: bytes) -> OcrResult:
+    """Run OCR with RapidOCR (optional, needs rapidocr + onnxruntime)."""
+    logging.disable(logging.INFO)
+    try:
+        from rapidocr import RapidOCR
+    except ImportError as error:
+        raise OcrUnavailableError(
+            "RapidOCR is not installed. Run: pip install rapidocr onnxruntime"
+        ) from error
+
+    try:
+        engine = RapidOCR()
+        result = engine(image_bytes)
+    except Exception as error:
+        logging.disable(logging.NOTSET)
+        message = str(error)
+        if "not found" in message.lower() or "no such file" in message.lower():
+            raise OcrUnavailableError(
+                "RapidOCR is not installed. Run: pip install rapidocr onnxruntime"
+            ) from error
+        raise OcrError(f"OCR failed: {error}") from error
+
+    texts = getattr(result, "txts", None) or []
+    scores = getattr(result, "scores", None) or []
+
+    text = "\n".join(str(item).strip() for item in texts if str(item).strip())
+
+    confidences = []
+    for score in scores:
+        try:
+            confidences.append(float(score) * 100.0)
+        except (TypeError, ValueError):
+            confidences.append(0.0)
+    # If scores missing, fall back to no confidence.
+    if not confidences and texts:
+        confidences = [0.0] * len(texts)
+
+    if confidences:
+        mean_confidence = sum(confidences) / len(confidences)
+        low_count = sum(1 for value in confidences if value < 60)
+        low_ratio = low_count / len(confidences)
+    else:
+        mean_confidence = 0.0
+        low_ratio = 0.0
+
+    logging.disable(logging.NOTSET)
+    warnings: List[str] = []
+    if not texts:
+        warnings.append(
+            "No text found in the image. Retake the photo in better light."
+        )
+    elif low_ratio > 0.3 or mean_confidence < 60:
+        warnings.append("Photo is hard to read: retake in better light.")
+
+    return OcrResult(
+        text=text,
+        mean_confidence=mean_confidence,
+        low_confidence_ratio=low_ratio,
+        warnings=warnings,
+        source="ocr",
+    )
+
+
 def extract_text(image_bytes: bytes) -> OcrResult:
     """Turn image bytes into text using Tesseract.
 
@@ -124,6 +188,10 @@ def extract_text(image_bytes: bytes) -> OcrResult:
             check.verify()
     except Exception as error:
         raise OcrError(f"Could not read image: {error}") from error
+
+    engine_name = str(_setting("OCR_ENGINE", "tesseract")).lower()
+    if engine_name == "rapidocr":
+        return _extract_rapidocr(image_bytes)
 
     cmd = _ensure_tesseract()
 

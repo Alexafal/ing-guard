@@ -21,6 +21,7 @@ MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 8)
 # OCR settings (Slice 4). Tesseract is a system binary; TESSERACT_CMD
 # overrides its path (needed on Windows, where it is not on PATH).
 OCR_LANGS = os.environ.get("OCR_LANGS", "eng+ind")
+OCR_ENGINE = os.environ.get("OCR_ENGINE", "tesseract")
 TESSERACT_CMD = os.environ.get("TESSERACT_CMD") or None
 OCR_TIMEOUT_SECONDS = _int("OCR_TIMEOUT_SECONDS", 30)
 # Reject images whose pixel count exceeds this to avoid decompression bombs.

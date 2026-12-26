@@ -97,8 +97,13 @@ Heavier alternatives, if Tesseract is not accurate enough for your menus:
 - EasyOCR (Python, GPU-friendly, heavier install).
 - PaddleOCR (strong accuracy, heavier).
 - Cloud OCR (costs money, sends the image off the machine).
-If Tesseract is too inaccurate, the next switch target is PaddleOCR /
-RapidOCR. Fuzzy matching (rapidfuzz, MIT) is a future slice; it can
+RapidOCR is now supported as an optional backend. Install it with
+`pip install rapidocr onnxruntime`, then set `OCR_ENGINE=rapidocr` in
+`.env`. It is local and free, and it is often better on menus than
+Tesseract. Tesseract stays the default.
+
+If RapidOCR is still not accurate enough, the next switch target is
+PaddleOCR. Fuzzy matching (rapidfuzz, MIT) is a future slice; it can
 hide real triggers, so it is not on by default.
 
 ## Use on the command line
