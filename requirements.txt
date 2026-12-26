@@ -14,3 +14,4 @@ Pillow>=10.0
 # Optional OCR backend (better accuracy than Tesseract on many menus).
 rapidocr>=3.0
 onnxruntime>=1.16
+pandas

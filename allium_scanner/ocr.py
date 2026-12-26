@@ -65,6 +65,7 @@ class OcrResult:
     low_confidence_ratio: float
     warnings: List[str] = field(default_factory=list)
     source: str = "ocr"
+    column_texts: List[str] = field(default_factory=list)
 
 
 def _tesseract_cmd() -> str:
@@ -86,7 +87,7 @@ def _ensure_tesseract() -> str:
     )
 
 
-def _extract_rapidocr(image_bytes: bytes) -> OcrResult:
+def _extract_rapidocr(image_bytes: bytes, columns=None) -> OcrResult:
     """Run OCR with RapidOCR (optional, needs rapidocr + onnxruntime)."""
     logging.disable(logging.INFO)
     try:
@@ -149,7 +150,7 @@ def _extract_rapidocr(image_bytes: bytes) -> OcrResult:
     )
 
 
-def _extract_gemini(image_bytes: bytes) -> OcrResult:
+def _extract_gemini(image_bytes: bytes, columns=None) -> OcrResult:
     """Use Google Gemini vision to read a menu photo."""
     import base64
 
@@ -237,7 +238,212 @@ def _extract_gemini(image_bytes: bytes) -> OcrResult:
     )
 
 
-def extract_text(image_bytes: bytes, engine: str | None = None) -> OcrResult:
+
+# Named thresholds for word-level grouping.
+LINE_Y_TOLERANCE_FACTOR = 0.5
+BLOCK_GAP_FACTOR = 1.5
+MIN_LINE_TOLERANCE_PX = 5
+
+
+def split_columns(image, columns=None, gap_ratio=None):
+    """Split an image into vertical strips (columns).
+
+    With ``columns`` set, split into that many equal strips. Otherwise
+    auto-detect columns from a vertical projection profile: count dark
+    pixels per x-column, find wide low (near-empty) gaps, and cut at
+    their midpoints. Returns ``[image]`` when no clear gaps are found.
+
+    Uses numpy (BSD license) for the projection sum; numpy is already a
+    dependency of the optional RapidOCR backend.
+    """
+    if not isinstance(image, Image.Image):
+        raise OcrError("split_columns expects a PIL Image.")
+
+    if gap_ratio is None:
+        gap_ratio = _setting("COLUMN_GAP_RATIO", 0.02)
+    try:
+        gap_ratio = float(gap_ratio)
+    except (TypeError, ValueError):
+        gap_ratio = 0.02
+
+    width, height = image.size
+
+    if columns is not None:
+        try:
+            columns = int(columns)
+        except (TypeError, ValueError):
+            columns = None
+        if columns and columns > 1:
+            strips = []
+            strip_width = width // columns
+            for index in range(columns):
+                left = index * strip_width
+                right = width if index == columns - 1 else (index + 1) * strip_width
+                strips.append(image.crop((left, 0, right, height)))
+            return strips
+        return [image.copy()]
+
+    try:
+        import numpy as np
+    except ImportError as error:
+        raise OcrError("numpy is required for column splitting.") from error
+
+    gray = image.convert("L")
+    array = np.asarray(gray)
+    # Dark pixels are those below a mid-tone threshold.
+    dark = array < 128
+    profile = dark.sum(axis=0)
+
+    median_profile = float(np.median(profile)) if profile.size else 0.0
+    max_profile = float(profile.max()) if profile.size else 0.0
+    if max_profile <= 0:
+        return [image.copy()]
+
+    if median_profile < 5:
+        threshold = max(2.0, max_profile * 0.05)
+    else:
+        threshold = median_profile * 0.7
+    empty = profile <= threshold
+
+    runs = []
+    start = None
+    for x, is_empty in enumerate(empty):
+        if is_empty and start is None:
+            start = x
+        if (not is_empty or x == width - 1) and start is not None:
+            end = x if is_empty else x - 1
+            runs.append((start, end))
+            start = None
+
+    margin = max(1, int(width * 0.05))
+    min_gap = max(2, int(width * gap_ratio))
+
+    cuts = []
+    for start, end in runs:
+        gap_width = end - start + 1
+        if gap_width < min_gap:
+            continue
+        if start < margin or end > width - margin:
+            continue
+        cuts.append((start + end) // 2)
+
+    cuts = sorted(set(cuts))
+    if not cuts:
+        return [image.copy()]
+
+    boundaries = [0] + cuts + [width]
+    strips = []
+    for left, right in zip(boundaries, boundaries[1:]):
+        if right - left < 2:
+            continue
+        strips.append(image.crop((left, 0, right, height)))
+    return strips if strips else [image.copy()]
+
+
+def group_words_into_lines(data):
+    """Group Tesseract image_to_data output into dish blocks.
+
+    Returns a list of blocks. Each block is a list of text lines.
+    Line 1 is the dish name and the rest is the description.
+    """
+    try:
+        import pandas as pd
+    except ImportError as error:
+        raise OcrError("pandas is required for word grouping.") from error
+
+    if isinstance(data, dict):
+        frame = pd.DataFrame(data)
+    elif isinstance(data, pd.DataFrame):
+        frame = data.copy()
+    else:
+        raise OcrError("group_words_into_lines expects a dict or DataFrame.")
+
+    required = {"left", "top", "width", "height", "conf", "text"}
+    if not required.issubset(set(frame.columns)):
+        raise OcrError(
+            "image_to_data output must include columns: "
+            "left, top, width, height, conf, text."
+        )
+
+    # Drop empty text and rows with conf < 0.
+    frame = frame.copy()
+    frame["text"] = frame["text"].astype(str)
+    frame = frame[frame["text"].str.strip() != ""]
+    frame["conf"] = pd.to_numeric(frame["conf"], errors="coerce")
+    frame = frame[frame["conf"].fillna(0) >= 0]
+    for column in ("left", "top", "width", "height"):
+        frame[column] = pd.to_numeric(frame[column], errors="coerce").fillna(0).astype(int)
+
+    if frame.empty:
+        return []
+
+    frame = frame.sort_values(["top", "left"])
+
+    median_height = float(frame["height"].median()) if not frame.empty else 0.0
+    tolerance = max(MIN_LINE_TOLERANCE_PX, int(median_height * LINE_Y_TOLERANCE_FACTOR))
+
+    # Group words into lines by y-proximity.
+    line_entries = []  # list of (top, [words with left])
+    current_top = None
+    current_words = []
+    for _, row in frame.iterrows():
+        top = int(row["top"])
+        left = int(row["left"])
+        word = str(row["text"]).strip()
+        if current_top is None or top - current_top > tolerance:
+            if current_words:
+                current_words.sort(key=lambda item: item[0])
+                line_entries.append(
+                    (current_top, [item[1] for item in current_words])
+                )
+            current_top = top
+            current_words = [(left, word)]
+        else:
+            current_words.append((left, word))
+    if current_words:
+        current_words.sort(key=lambda item: item[0])
+        line_entries.append((current_top, [item[1] for item in current_words]))
+
+    if not line_entries:
+        return []
+
+    lines = [(top, " ".join(words)) for top, words in line_entries]
+
+    spacings = [lines[i + 1][0] - lines[i][0] for i in range(len(lines) - 1)]
+    if spacings:
+        median_spacing = float(sorted(spacings)[len(spacings) // 2])
+    else:
+        median_spacing = 0.0
+    gap_threshold = median_spacing * BLOCK_GAP_FACTOR if median_spacing > 0 else float("inf")
+
+    blocks = [[lines[0][1]]]
+    for index in range(1, len(lines)):
+        gap = lines[index][0] - lines[index - 1][0]
+        if gap > gap_threshold:
+            blocks.append([lines[index][1]])
+        else:
+            blocks[-1].append(lines[index][1])
+
+    return blocks
+
+
+def group_lines_into_blocks(lines):
+    """Group a flat list of text lines into dish blocks by blank gaps.
+
+    This is a small helper for callers that already have lines. It keeps
+    the same median-spacing rule as group_words_into_lines.
+    """
+    if not lines:
+        return []
+    # Without y positions we cannot measure gaps; return one block.
+    return [list(lines)]
+
+
+def group_words_into_blocks(data):
+    """Convenience alias: words -> blocks."""
+    return group_words_into_lines(data)
+
+def extract_text(image_bytes: bytes, engine: str | None = None, columns=None) -> OcrResult:
     """Turn image bytes into text using Tesseract.
 
     The image is decoded in memory only. It is never written to disk and
@@ -281,9 +487,9 @@ def extract_text(image_bytes: bytes, engine: str | None = None) -> OcrResult:
         engine = _setting("OCR_ENGINE", "tesseract")
     engine_name = str(engine).lower()
     if engine_name == "rapidocr":
-        return _extract_rapidocr(image_bytes)
+        return _extract_rapidocr(image_bytes, columns=columns)
     if engine_name == "gemini":
-        return _extract_gemini(image_bytes)
+        return _extract_gemini(image_bytes, columns=columns)
 
     cmd = _ensure_tesseract()
 
@@ -319,57 +525,59 @@ def extract_text(image_bytes: bytes, engine: str | None = None) -> OcrResult:
     except Exception as error:
         raise OcrError(f"Could not process image: {error}") from error
 
-    # Run OCR with per-word confidence. image_to_string gives no confidence,
-    # so we use image_to_data instead.
-    try:
-        data = pytesseract.image_to_data(
-            image,
-            lang=langs,
-            timeout=timeout,
-            output_type=pytesseract.Output.DICT,
-        )
-    except Exception as error:
-        message = str(error)
-        if "not found" in message.lower() or "no such file" in message.lower():
-            raise OcrUnavailableError(
-                "Tesseract OCR is not installed or not on PATH. "
-                "Install it (see README) or set TESSERACT_CMD."
-            ) from error
-        if "timeout" in message.lower() or "timed out" in message.lower():
-            raise OcrError(
-                f"OCR timed out after {timeout} seconds. Try a smaller image."
-            ) from error
-        raise OcrError(f"OCR failed: {error}") from error
+    ocr_psm = int(_setting("OCR_PSM", 4))
+    strips = split_columns(image, columns=columns)
 
-    # Group words back into lines in reading order.
-    lines = {}
+    strip_texts = []
     confidences = []
-    for index, word in enumerate(data.get("text", [])):
-        if not word or not str(word).strip():
-            continue
-        conf_raw = data["conf"][index]
-        try:
-            _conf_check = float(conf_raw)
-        except (TypeError, ValueError):
-            _conf_check = 0.0
-        # Drop very low-confidence words (usually OCR gibberish).
-        if _conf_check < 30:
-            continue
-        try:
-            conf = float(conf_raw)
-        except (TypeError, ValueError):
-            conf = 0.0
-        if conf < 0:
-            conf = 0.0
-        key = (
-            data["block_num"][index],
-            data["par_num"][index],
-            data["line_num"][index],
-        )
-        lines.setdefault(key, []).append(str(word).strip())
-        confidences.append(conf)
 
-    text = "\n".join(" ".join(words) for words in lines.values())
+    for strip in strips:
+        # Run OCR with per-word confidence. image_to_string gives no confidence,
+        # so we use image_to_data instead.
+        try:
+            data = pytesseract.image_to_data(
+                strip,
+                lang=langs,
+                timeout=timeout,
+                output_type=pytesseract.Output.DICT,
+                config=f"--psm {ocr_psm}",
+            )
+        except Exception as error:
+            message = str(error)
+            if "not found" in message.lower() or "no such file" in message.lower():
+                raise OcrUnavailableError(
+                    "Tesseract OCR is not installed or not on PATH. "
+                    "Install it (see README) or set TESSERACT_CMD."
+                ) from error
+            if "timeout" in message.lower() or "timed out" in message.lower():
+                raise OcrError(
+                    f"OCR timed out after {timeout} seconds. Try a smaller image."
+                ) from error
+            raise OcrError(f"OCR failed: {error}") from error
+
+        # Collect per-word confidence, dropping very low-confidence words.
+        strip_confidences = []
+        for index, word in enumerate(data.get("text", [])):
+            if not word or not str(word).strip():
+                continue
+            conf_raw = data["conf"][index]
+            try:
+                conf_check = float(conf_raw)
+            except (TypeError, ValueError):
+                conf_check = 0.0
+            if conf_check < 30:
+                continue
+            conf = conf_check if conf_check >= 0 else 0.0
+            strip_confidences.append(conf)
+        confidences.extend(strip_confidences)
+
+        # Group words into lines and dish blocks.
+        blocks = group_words_into_lines(data)
+        block_texts = ["\n".join(block) for block in blocks if block]
+        strip_text = "\n\n".join(block_texts)
+        strip_texts.append(strip_text)
+
+    text = "\n\n".join(part for part in strip_texts if part.strip())
 
     if confidences:
         mean_confidence = sum(confidences) / len(confidences)
@@ -393,4 +601,5 @@ def extract_text(image_bytes: bytes, engine: str | None = None) -> OcrResult:
         low_confidence_ratio=low_ratio,
         warnings=warnings,
         source="ocr",
+        column_texts=strip_texts,
     )

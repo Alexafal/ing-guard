@@ -25,6 +25,13 @@
       <option value="rapidocr">RapidOCR (local, better)</option>
       <option value="gemini">Gemini (cloud, best)</option>
     </select>
+    <label for="columns">Number of columns</label>
+    <select id="columns" name="columns">
+      <option value="auto">Auto</option>
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+    </select>
     <label for="photo">Upload a photo of a menu</label>
     <input id="photo" name="file" type="file" accept="image/*" capture="environment" required>
     <img id="photo-preview" class="photo-preview is-hidden" alt="Selected photo preview">

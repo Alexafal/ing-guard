@@ -163,7 +163,7 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
 
 
 @app.post("/upload", response_class=HTMLResponse)
-def upload(request: Request, file: UploadFile = File(...), engine: str = Form(default="tesseract")):
+def upload(request: Request, file: UploadFile = File(...), engine: str = Form(default="tesseract"), columns: str = Form(default="auto")):
     """Read a menu photo with OCR, then show a review page.
 
     This is a plain `def` (not `async def`) on purpose: FastAPI runs it in a
@@ -225,13 +225,20 @@ def upload(request: Request, file: UploadFile = File(...), engine: str = Form(de
             detail="Could not read image. Use a JPEG, PNG, or WebP photo.",
         )
 
+    columns_value = None
+    if columns.strip().lower() not in ("", "auto"):
+        try:
+            columns_value = int(columns)
+        except ValueError:
+            columns_value = None
+
     extract_fn = ocr_module.extract_text
     global_fn = globals().get("extract_text")
     if callable(global_fn) and global_fn is not extract_fn:
         extract_fn = global_fn
 
     try:
-        ocr_result = extract_fn(bytes(data), engine=engine)
+        ocr_result = extract_fn(bytes(data), engine=engine, columns=columns_value)
     except OcrUnavailableError as error:
         message = str(error)
         if "tesseract" in message.lower():

@@ -17,6 +17,17 @@ if _env_path.exists():
             os.environ[_key] = _value
 
 
+def _float(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None:
+        # Fall back to web.config attribute if present.
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
 def _int(name: str, default: int) -> int:
     value = os.environ.get(name)
     if value is None:
@@ -42,3 +53,6 @@ TESSERACT_CMD = os.environ.get("TESSERACT_CMD") or None
 OCR_TIMEOUT_SECONDS = _int("OCR_TIMEOUT_SECONDS", 30)
 # Reject images whose pixel count exceeds this to avoid decompression bombs.
 MAX_IMAGE_PIXELS = _int("MAX_IMAGE_PIXELS", 25_000_000)
+
+OCR_PSM = _int("OCR_PSM", 4)
+COLUMN_GAP_RATIO = _float("COLUMN_GAP_RATIO", 0.02)
