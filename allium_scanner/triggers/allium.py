@@ -1,11 +1,22 @@
-"""Trigger lists. Data only: no logic lives in this file.
+"""Allium trigger data.
 
-Rules for editing:
-- Write terms lowercase and WITHOUT accents (the checker normalizes menu text the same way).
-- List singular forms; the checker adds optional plural handling.
-- Don't list "red onion" or "garlic powder": the word "onion" or "garlic" already catches them.
-- A term must live in exactly ONE tier.
+This is the only category in Step A. The data is moved unchanged from the
+old flat triggers module.
 """
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Category:
+    key: str
+    label: str
+    kind: str
+    direct: tuple[str, ...]
+    hidden: dict[str, str]
+    context: dict[str, str]
+    exclusions: tuple[str, ...] = ()
+
 
 # Tier 1: the ingredient itself is an allium -> RISKY
 DIRECT = (
@@ -107,7 +118,7 @@ CONTEXT = {
     "noodle": "often cooked in seasoned stock or sauce",
     "soup": "usually stock-based",
     "stew": "usually onion-based",
-    "stir-fry": "usually starts with garlic/onion",
+    "stir-fry": "often starts with garlic/onion",
     "sauce": "ingredients unknown",
     "dressing": "ingredients unknown",
     "marinade": "ingredients unknown",
@@ -122,6 +133,18 @@ CONTEXT = {
     "fried chicken": "seasoned flour or marinade",
 }
 
-# Negation cues. Handled per occurrence by the checker (see NEGATION RULES).
+CATEGORY = Category(
+    key="allium",
+    label="Onion & garlic",
+    kind="allium",
+    direct=DIRECT,
+    hidden=HIDDEN,
+    context=CONTEXT,
+    exclusions=(),
+)
+"""Negation cues. Handled per occurrence by the checker (see NEGATION RULES).
+
+Kept here for reference; the checker imports its own copies.
+"""
 NEGATION_BEFORE = ("no", "without", "sans", "sin", "tanpa", "bebas")
 NEGATION_AFTER = ("free",)

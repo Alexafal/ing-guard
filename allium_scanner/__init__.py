@@ -1,6 +1,6 @@
 """Allium menu scanner package."""
 
-from .checker import Match, ScanResult, Tier, Verdict, scan
+from .checker import CategoryResult, Match, ScanResult, Tier, Verdict, scan
 from .menu import (
     ItemResult,
     MenuItem,
@@ -10,6 +10,7 @@ from .menu import (
 )
 
 __all__ = [
+    "CategoryResult",
     "ItemResult",
     "Match",
     "MenuItem",
