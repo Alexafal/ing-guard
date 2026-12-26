@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Check a menu for hidden onion and garlic{% endblock %}
+{% block content %}
+  <h1>Check a menu for hidden onion and garlic.</h1>
+  <p class="lede">Paste a menu. We flag dishes that contain, or may contain, onion, garlic, shallot, leek, chive and other alliums.</p>
+
+  <form method="post" action="/" class="scan-form" id="scan-form" novalidate>
+    <label for="menu-text">Paste menu text</label>
+    <textarea id="menu-text" name="menu_text" rows="8" placeholder="Dish name - ingredients&#10;Dish name: ingredients">{{ menu_text }}</textarea>
+    <p class="helper">One dish per blank line. Use "Name - description" or "Name: description". Prices are stripped.</p>
+    <div class="actions">
+      <button type="submit" class="btn-primary" id="scan-btn">Scan menu</button>
+      <button type="button" class="link-btn" id="try-example">Try an example</button>
+    </div>
+  </form>
+
+  <p class="state state--loading is-hidden" id="loading">Scanning...</p>
+
+  {% if error %}
+  <p class="state state--error" id="error">{{ error }}</p>
+  {% endif %}
+
+  {% if empty %}
+  <p class="state state--empty" id="empty">Paste a menu above to scan it.</p>
+  {% endif %}
+
+  {% if results %}
+  <section class="results" aria-live="polite" aria-label="Scan results">
+    <p class="summary">{{ summary }}</p>
+
+    <div class="filters" role="group" aria-label="Filter results">
+      <button type="button" class="filter is-active" data-filter="all">All</button>
+      <button type="button" class="filter" data-filter="risky">Contains</button>
+      <button type="button" class="filter" data-filter="check">Check</button>
+      <button type="button" class="filter" data-filter="safe">No known triggers</button>
+    </div>
+
+    <ul class="dish-list" id="dish-list">
+      {% for dish in results %}
+      <li class="dish" data-verdict="{{ dish.verdict }}">
+        <div class="dish-head">
+          <span class="marker marker--{{ dish.marker }}" aria-hidden="true"></span>
+          <h2 class="dish-name">{{ dish.name }}</h2>
+          <span class="verdict-label verdict-label--{{ dish.marker }}">{{ dish.verdict_label }}</span>
+        </div>
+        <p class="dish-text">{{ dish.text_html }}</p>
+        {% if dish.matches %}
+        <ul class="matches">
+          {% for m in dish.matches %}
+          <li><strong>{{ m.term }}</strong> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="matches-empty">No matches.</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+
+    <p class="disclaimer">No known triggers found is not a guarantee. Always confirm with the restaurant.</p>
+  </section>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var buttons = document.querySelectorAll('.filter');
+    var dishes = document.querySelectorAll('#dish-list .dish');
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var f = btn.getAttribute('data-filter');
+        buttons.forEach(function (b) { b.classList.remove('is-active'); });
+        btn.classList.add('is-active');
+        dishes.forEach(function (d) {
+          var v = d.getAttribute('data-verdict');
+          var show = (f === 'all') || (f === v);
+          d.classList.toggle('is-hidden', !show);
+        });
+      });
+    });
+  })();
+
+  (function () {
+    var btn = document.getElementById('try-example');
+    var ta = document.getElementById('menu-text');
+    if (!btn || !ta) return;
+    btn.addEventListener('click', function () {
+      ta.value = "Garlic Bread - butter, herbs\n\nPesto Pasta - basil, pine nuts, parmesan\n\nSambal Fried Rice - rice, egg\n\nSteamed Rice - plain white rice";
+    });
+  })();
+
+  (function () {
+    var form = document.getElementById('scan-form');
+    var btn = document.getElementById('scan-btn');
+    var loading = document.getElementById('loading');
+    if (!form || !btn) return;
+    form.addEventListener('submit', function () {
+      btn.disabled = true;
+      btn.textContent = 'Scanning...';
+      if (loading) loading.classList.remove('is-hidden');
+    });
+  })();
+</script>
+{% endblock %}

@@ -64,6 +64,7 @@ class ScanResult:
     matches: tuple[Match, ...]
     text: str
     message: str
+    source: str = "text"
 
 
 def _normalize_char(char: str) -> str:
@@ -180,7 +181,7 @@ def _build_message(verdict: Verdict, matches: tuple) -> str:
     return "No known triggers found. Not a guarantee: verify with the kitchen."
 
 
-def scan(dish: str, description: str = "") -> ScanResult:
+def scan(dish: str, description: str = "", source: str = "text") -> ScanResult:
     """Scan a dish name and an optional description for allium triggers."""
     for name, value in (("dish", dish), ("description", description)):
         if not isinstance(value, str):
@@ -226,4 +227,6 @@ def scan(dish: str, description: str = "") -> ScanResult:
     matches = tuple(match for _start, match in found_hits)
     verdict = _decide_verdict(matches)
     message = _build_message(verdict, matches)
-    return ScanResult(verdict=verdict, matches=matches, text=combined, message=message)
+    return ScanResult(
+        verdict=verdict, matches=matches, text=combined, message=message, source=source
+    )
