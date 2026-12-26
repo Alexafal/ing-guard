@@ -16,3 +16,11 @@ def _int(name: str, default: int) -> int:
 # Defaults are safe for local use. Override in .env for production.
 MAX_ITEMS = _int("MAX_ITEMS", 200)
 MAX_TEXT_CHARS = _int("MAX_TEXT_CHARS", 20000)
+
+# OCR settings (Slice 4). Tesseract is a system binary; TESSERACT_CMD
+# overrides its path (needed on Windows, where it is not on PATH).
+OCR_LANGS = os.environ.get("OCR_LANGS", "eng+ind")
+TESSERACT_CMD = os.environ.get("TESSERACT_CMD") or None
+OCR_TIMEOUT_SECONDS = _int("OCR_TIMEOUT_SECONDS", 30)
+# Reject images whose pixel count exceeds this to avoid decompression bombs.
+MAX_IMAGE_PIXELS = _int("MAX_IMAGE_PIXELS", 25_000_000)

@@ -41,6 +41,7 @@ def _strip_price(text: str) -> str:
 
 def _split_name_desc(line: str):
     """Split 'Name - desc' or 'Name: desc' on one line."""
+    line = re.sub(r"\s+", " ", line.strip())
     line = _strip_price(line)
     for separator in (" - ", ": ", " – "):
         if separator in line:
@@ -49,7 +50,7 @@ def _split_name_desc(line: str):
     return line.strip(), ""
 
 
-def scan_menu(items: List[MenuItem]) -> List[ItemResult]:
+def scan_menu(items: List[MenuItem], source: str = "text") -> List[ItemResult]:
     """Scan many menu items. One bad item does not crash the whole scan."""
     if len(items) > MAX_ITEMS:
         raise ValueError(
@@ -59,7 +60,7 @@ def scan_menu(items: List[MenuItem]) -> List[ItemResult]:
     results = []
     for item in items:
         try:
-            scan_result = scan(item.name, item.description)
+            scan_result = scan(item.name, item.description, source=source)
         except (TypeError, ValueError) as error:
             combined = ", ".join(
                 part for part in (item.name.strip(), item.description.strip()) if part
@@ -69,6 +70,7 @@ def scan_menu(items: List[MenuItem]) -> List[ItemResult]:
                 matches=(),
                 text=combined,
                 message=f"Could not scan this item: {error}",
+                source=source,
             )
         results.append(ItemResult(item=item, scan_result=scan_result))
     return results
@@ -85,7 +87,11 @@ def parse_menu_text(text: str) -> List[MenuItem]:
     """
     items = []
     for block in re.split(r"\n\s*\n", text.strip()):
-        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        lines = [
+            re.sub(r"\s+", " ", line.strip())
+            for line in block.splitlines()
+            if line.strip()
+        ]
         if not lines:
             continue
 

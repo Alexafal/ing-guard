@@ -21,3 +21,21 @@ __all__ = [
     "scan",
     "scan_menu",
 ]
+
+# OCR is optional: it needs pytesseract + Pillow (and the Tesseract binary).
+try:
+    from .ocr import (
+        OcrError,
+        OcrResult,
+        OcrUnavailableError,
+        extract_text,
+    )
+
+    __all__ += [
+        "OcrError",
+        "OcrResult",
+        "OcrUnavailableError",
+        "extract_text",
+    ]
+except Exception:  # pragma: no cover - optional dependency missing
+    pass

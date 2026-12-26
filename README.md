@@ -54,8 +54,52 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-`requirements.txt` only lists pytest. The scanner itself uses only the
-Python standard library.
+`requirements.txt` lists pytest and the web/OCR dependencies (FastAPI,
+Jinja2, pytesseract, Pillow). The core scanner uses only the Python
+standard library; OCR needs the Tesseract system binary (see above).
+
+## OCR from a photo (Slice 4)
+
+You can scan a photo of a menu instead of typing:
+
+```bash
+.venv/bin/python cli.py --image menu.jpg
+```
+
+This uses Tesseract OCR, which runs on your own machine. No image and no
+text leaves the machine. Because OCR can misread letters ("garlic" read as
+"gartic"), every result from a photo carries `source="ocr"` and the CLI
+prints this warning:
+
+```
+Text was read from a photo. Compare it with the menu before trusting any result.
+```
+
+### Install Tesseract
+
+Tesseract is a system program, not a pip package. Install it before using
+`--image`:
+
+- Windows: `winget install --id tesseract-ocr.tesseract -e`
+- macOS: `brew install tesseract`
+- Ubuntu / Debian: `sudo apt install tesseract-ocr tesseract-ocr-eng tesseract-ocr-ind`
+
+The Indonesian language pack (`tesseract-ocr-ind`) is required next to
+English (`tesseract-ocr-eng`) so Indonesian menu words are read well.
+On Windows and macOS, install the Indonesian traineddata file into the
+Tesseract `tessdata` folder (see the Tesseract docs).
+
+If Tesseract is not on PATH, set `TESSERACT_CMD` in `.env` to its full
+path. In Docker, install Tesseract inside the image; it is not included
+by default.
+
+Heavier alternatives, if Tesseract is not accurate enough for your menus:
+- EasyOCR (Python, GPU-friendly, heavier install).
+- PaddleOCR (strong accuracy, heavier).
+- Cloud OCR (costs money, sends the image off the machine).
+If Tesseract is too inaccurate, the next switch target is PaddleOCR /
+RapidOCR. Fuzzy matching (rapidfuzz, MIT) is a future slice; it can
+hide real triggers, so it is not on by default.
 
 ## Use on the command line
 
@@ -63,6 +107,7 @@ Python standard library.
 .venv/bin/python cli.py "Pesto Pasta" --description "basil, pine nuts, parmesan"
 .venv/bin/python cli.py "Vegetable Fried Rice"
 .venv/bin/python cli.py "Bawang Goreng"
+.venv/bin/python cli.py --image menu.jpg
 ```
 
 Example output:
