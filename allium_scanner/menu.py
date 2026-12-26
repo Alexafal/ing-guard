@@ -75,7 +75,7 @@ def _split_name_desc(line: str):
     return line.strip(), ""
 
 
-def scan_menu(items: List[MenuItem], source: str = "text") -> List[ItemResult]:
+def scan_menu(items: List[MenuItem], source: str = "text", categories=("allium",)) -> List[ItemResult]:
     """Scan many menu items. One bad item does not crash the whole scan."""
     if len(items) > MAX_ITEMS:
         raise ValueError(
@@ -85,7 +85,9 @@ def scan_menu(items: List[MenuItem], source: str = "text") -> List[ItemResult]:
     results = []
     for item in items:
         try:
-            scan_result = scan(item.name, item.description, source=source)
+            scan_result = scan(
+                item.name, item.description, source=source, categories=categories
+            )
         except (TypeError, ValueError) as error:
             combined = ", ".join(
                 part for part in (item.name.strip(), item.description.strip()) if part

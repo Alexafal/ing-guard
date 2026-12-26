@@ -1,0 +1,89 @@
+"""Egg trigger data."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Category:
+    key: str
+    label: str
+    kind: str
+    direct: tuple[str, ...]
+    hidden: dict[str, str]
+    context: dict[str, str]
+    exclusions: tuple[str, ...] = ()
+
+
+DIRECT = (
+    "egg",
+    "eggs",
+    "albumin",
+    "albumen",
+    "lysozyme",
+    "ovomucoid",
+    "mayonnaise",
+    "mayo",
+    "meringue",
+    "eggnog",
+    "hollandaise",
+    "bearnaise",
+    "aioli",
+    # TODO(review): confidence for Indonesian terms.
+    "telur",
+    "telur dadar",
+)
+
+HIDDEN = {
+    "carbonara": "egg and cheese sauce",
+    "frittata": "egg dish",
+    "quiche": "egg and cream filling",
+    "omelette": "egg dish",
+    "omelet": "egg dish",
+    "scrambled": "often egg",
+    "egg wash": "egg coating",
+    "batter": "often contains egg",
+    "breaded": "breading often uses egg",
+    "tempura": "batter often contains egg",
+    "cake": "often contains egg",
+    "cookie": "often contains egg",
+    "muffin": "often contains egg",
+    "pancake": "often contains egg",
+    "waffle": "often contains egg",
+    "french toast": "egg-soaked bread",
+    "custard": "egg and milk base",
+    "pudding": "often egg-based",
+    "noodle": "egg noodles are common",
+    "pasta": "fresh pasta often contains egg",
+}
+
+CONTEXT = {
+    "may contain": "cross-contact warning: ask the kitchen",
+    "may contain traces": "cross-contact warning: ask the kitchen",
+    "contains traces": "cross-contact warning: ask the kitchen",
+    "processed in a facility": "cross-contact warning: ask the kitchen",
+    "produced in a facility": "cross-contact warning: ask the kitchen",
+    "shared equipment": "cross-contact warning: ask the kitchen",
+    "shared fryer": "cross-contact warning: ask the kitchen",
+    "shared frying oil": "cross-contact warning: ask the kitchen",
+    "manufactured in a facility": "cross-contact warning: ask the kitchen",
+    "made in a facility": "cross-contact warning: ask the kitchen",
+    "cross contact": "cross-contact warning: ask the kitchen",
+    "cross-contact": "cross-contact warning: ask the kitchen",
+}
+
+# "eggplant" looks like an egg word but is a vegetable.
+EXCLUSIONS = (
+    "eggplant",
+    "egg plant",
+    "egg cream",  # contains no egg
+)
+
+CATEGORY = Category(
+    key="egg",
+    label="Egg",
+    kind="allergen",
+    direct=DIRECT,
+    hidden=HIDDEN,
+    context=CONTEXT,
+    exclusions=EXCLUSIONS,
+)

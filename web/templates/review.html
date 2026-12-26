@@ -15,6 +15,22 @@
 
   <form method="post" action="/" class="scan-form" id="review-form" novalidate>
     <input type="hidden" name="ocr" value="1">
+    <fieldset class="category-fieldset">
+      <legend>What do you avoid?</legend>
+      {% for group in category_groups %}
+      <div class="category-group">
+        <p class="category-group-label">{{ group.label }}</p>
+        {% for item in group["items"] %}
+        <label class="category-option">
+          <input type="checkbox" name="categories" value="{{ item.key }}" {% if item.key in selected_categories %}checked{% endif %}>
+          {{ item.label }}
+        </label>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <p class="helper">Your choice stays in this browser only. We do not store it on the server.</p>
+    </fieldset>
+
     <label for="menu-text">Menu text read from the photo</label>
     <textarea id="menu-text" name="menu_text" rows="10">{{ menu_text }}</textarea>
     <p class="helper">One dish per blank line, or one dish per line. Use "Name - description" or "Name: description". Prices are stripped.</p>
@@ -36,6 +52,27 @@
     form.addEventListener('submit', function () {
       btn.disabled = true;
       btn.textContent = 'Scanning...';
+    });
+  })();
+
+  (function () {
+    var KEY = 'ing_guard_categories';
+    var boxes = document.querySelectorAll('input[name="categories"]');
+    if (!boxes.length) return;
+    try {
+      var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (Array.isArray(saved) && saved.length) {
+        boxes.forEach(function (box) {
+          box.checked = saved.indexOf(box.value) !== -1;
+        });
+      }
+    } catch (e) {}
+    boxes.forEach(function (box) {
+      box.addEventListener('change', function () {
+        var chosen = [];
+        boxes.forEach(function (b) { if (b.checked) chosen.push(b.value); });
+        try { localStorage.setItem(KEY, JSON.stringify(chosen)); } catch (e) {}
+      });
     });
   })();
 </script>

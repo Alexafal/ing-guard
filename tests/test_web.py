@@ -22,7 +22,7 @@ def test_scan_renders_results_and_verdict_labels():
     )
     assert response.status_code == 200
     assert "Garlic Bread" in response.text
-    assert "Contains allium" in response.text
+    assert "Contains Onion &amp; garlic" in response.text
     assert "No known triggers found" in response.text
     assert "2 dishes:" in response.text
 

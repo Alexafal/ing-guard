@@ -37,6 +37,8 @@ HIDDEN = {
     "trail mix": "often contains peanuts",
     "granola": "often contains peanuts",
     "mixed nuts": "may include peanuts",
+    "kacang": "often peanut in Indonesian cooking",
+    # TODO(review): "kacang" can mean other nuts or beans.
 }
 
 CONTEXT = {

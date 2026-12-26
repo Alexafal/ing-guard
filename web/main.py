@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from allium_scanner import MenuItem, parse_menu_text, scan_menu
 from allium_scanner.checker import scan as scan_text
 from allium_scanner.ocr import OcrError, OcrUnavailableError
+from allium_scanner.triggers import REGISTRY
 import allium_scanner.ocr as ocr_module
 from .config import MAX_ITEMS, MAX_TEXT_CHARS, MAX_UPLOAD_MB
 
@@ -27,13 +28,47 @@ _BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(_BASE_DIR / "templates"))
 app.mount("/static", StaticFiles(directory=str(_BASE_DIR / "static")), name="static")
 
-VERDICT_LABEL = {
-    "RISKY": "Contains allium",
-    "CHECK": "Check with kitchen",
-    "LIKELY_SAFE": "No known triggers found",
-}
 VERDICT_KEY = {"RISKY": "risky", "CHECK": "check", "LIKELY_SAFE": "safe"}
 TIER_LABEL = {"DIRECT": "Direct", "HIDDEN": "Often hidden", "CONTEXT": "Depends on recipe"}
+
+def _category_label(key: str) -> str:
+    category = REGISTRY.get(key)
+    return category.label if category else key
+
+
+def _selected_categories(raw) -> list[str]:
+    """Validate the selected categories. Default to allium when none given."""
+    selected = []
+    for key in raw or []:
+        key = (key or "").strip()
+        if key and key not in selected:
+            selected.append(key)
+    if not selected:
+        selected = ["allium"]
+    unknown = [key for key in selected if key not in REGISTRY]
+    if unknown:
+        valid = ", ".join(sorted(REGISTRY))
+        raise ValueError(
+            "Unknown categories: " + ", ".join(unknown) +
+            ". Valid categories: " + valid + "."
+        )
+    return selected
+
+
+def _verdict_label(verdict: str, category_results: dict, selected: list[str]) -> str:
+    if verdict == "RISKY":
+        labels = [
+            _category_label(key)
+            for key in selected
+            if category_results.get(key) is not None
+            and category_results[key].verdict.value == "RISKY"
+        ]
+        if not labels:
+            labels = [_category_label(key) for key in selected]
+        return "Contains " + ", ".join(labels)
+    if verdict == "CHECK":
+        return "Check with kitchen"
+    return "No known triggers found"
 
 
 def highlight_text(text: str, matches) -> Markup:
@@ -69,19 +104,45 @@ def highlight_text(text: str, matches) -> Markup:
 templates.env.filters["highlight"] = highlight_text
 
 
+CATEGORY_GROUPS = [
+    {
+        "label": "Onion & garlic",
+        "items": [
+            {"key": "allium", "label": _category_label("allium")},
+        ],
+    },
+    {
+        "label": "Common allergens",
+        "items": [
+            {"key": key, "label": _category_label(key)}
+            for key in REGISTRY
+            if key != "allium"
+        ],
+    },
+]
+
+
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
+    selected = ["allium"]
     return templates.TemplateResponse(
         request, "index.html",
         {
             "menu_text": "", "empty": True, "error": None, "results": None,
             "summary": None, "ocr": False, "max_upload_mb": MAX_UPLOAD_MB,
+            "selected_categories": selected,
+            "category_groups": CATEGORY_GROUPS,
         },
     )
 
 
 @app.post("/", response_class=HTMLResponse)
-def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Form(default="")):
+def scan_form(
+    request: Request,
+    menu_text: str = Form(default=""),
+    ocr: str = Form(default=""),
+    categories: list[str] = Form(default=[]),
+):
     menu_text = menu_text or ""
     empty = not menu_text.strip()
     from_ocr = ocr.strip().lower() in ("1", "true", "yes", "on")
@@ -90,6 +151,12 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
     summary = None
     safety_matches = []
 
+    try:
+        selected = _selected_categories(categories)
+    except ValueError as exc:
+        selected = ["allium"]
+        error = str(exc)
+
     if empty:
         return templates.TemplateResponse(
             request, "index.html",
@@ -97,10 +164,12 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
                 "menu_text": menu_text, "empty": True, "error": None,
                 "results": None, "summary": None, "ocr": False,
                 "safety_matches": [], "max_upload_mb": MAX_UPLOAD_MB,
+                "selected_categories": selected,
+                "category_groups": CATEGORY_GROUPS,
             },
         )
 
-    items = parse_menu_text(menu_text)
+    items = [] if error else parse_menu_text(menu_text)
 
     if not items:
         error = "Nothing to scan: paste at least one dish."
@@ -112,7 +181,11 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
             error = "Input is too long."
         else:
             try:
-                scanned = scan_menu(items, source="ocr" if from_ocr else "text")
+                scanned = scan_menu(
+                    items,
+                    source="ocr" if from_ocr else "text",
+                    categories=selected,
+                )
             except ValueError as exc:
                 error = str(exc)
             else:
@@ -130,13 +203,17 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
                                 "tier": TIER_LABEL.get(m.tier.value, m.tier.value),
                                 "reason": m.reason,
                                 "negated": m.negated,
+                                "category": m.category,
+                                "category_label": _category_label(m.category),
                             }
                         )
                     results.append(
                         {
                             "name": r.item.name,
                             "verdict": key,
-                            "verdict_label": VERDICT_LABEL[verdict],
+                            "verdict_label": _verdict_label(
+                                verdict, r.scan_result.category_results, selected
+                            ),
                             "marker": key,
                             "text_html": highlight_text(r.scan_result.text, r.scan_result.matches),
                             "matches": matches,
@@ -145,7 +222,7 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
                 n = len(results)
                 summary = (
                     f"{n} dish{'es' if n != 1 else ''}: "
-                    f"{counts['risky']} contain{'s' if counts['risky'] == 1 else ''} allium, "
+                    f"{counts['risky']} contain{'s' if counts['risky'] == 1 else ''} flagged ingredients, "
                     f"{counts['check']} need checking, "
                     f"{counts['safe']} no known triggers found."
                 )
@@ -155,7 +232,8 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
                 safety_matches = []
                 try:
                     safety_result = scan_text(
-                        menu_text, "", source="ocr" if from_ocr else "text"
+                        menu_text, "", source="ocr" if from_ocr else "text",
+                        categories=selected,
                     )
                 except (TypeError, ValueError):
                     safety_result = None
@@ -167,6 +245,8 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
                                 "tier": TIER_LABEL.get(m.tier.value, m.tier.value),
                                 "reason": m.reason,
                                 "negated": m.negated,
+                                "category": m.category,
+                                "category_label": _category_label(m.category),
                             }
                         )
 
@@ -181,6 +261,8 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
             "ocr": from_ocr,
             "safety_matches": safety_matches,
             "max_upload_mb": MAX_UPLOAD_MB,
+            "selected_categories": selected,
+            "category_groups": CATEGORY_GROUPS,
         },
     )
 
@@ -256,9 +338,6 @@ def upload(request: Request, file: UploadFile = File(...), engine: str = Form(de
             columns_value = None
 
     extract_fn = ocr_module.extract_text
-    global_fn = globals().get("extract_text")
-    if callable(global_fn) and global_fn is not extract_fn:
-        extract_fn = global_fn
 
     try:
         ocr_result = extract_fn(bytes(data), engine=engine, columns=columns_value)
@@ -309,6 +388,8 @@ def upload(request: Request, file: UploadFile = File(...), engine: str = Form(de
             "warnings": ocr_result.warnings,
             "mean_confidence": ocr_result.mean_confidence,
             "max_upload_mb": MAX_UPLOAD_MB,
+            "selected_categories": ["allium"],
+            "category_groups": CATEGORY_GROUPS,
         },
     )
 
@@ -320,6 +401,7 @@ class ItemIn(BaseModel):
 
 class ScanRequest(BaseModel):
     items: list[ItemIn] = Field(..., min_length=1, max_length=MAX_ITEMS)
+    categories: list[str] = Field(default=["allium"])
 
 
 @app.get("/health")
@@ -337,28 +419,57 @@ def api_scan(request: ScanRequest):
             status_code=400, detail="Input is too long."
         )
 
+    if not request.categories:
+        raise HTTPException(
+            status_code=422, detail="categories must not be empty."
+        )
+    try:
+        selected = _selected_categories(request.categories)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
     menu_items = [
         MenuItem(name=item.name, description=item.description)
         for item in request.items
     ]
 
     try:
-        results = scan_menu(menu_items)
+        results = scan_menu(menu_items, categories=selected)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
     return {
+        "categories": selected,
         "results": [
             {
                 "name": result.item.name,
                 "verdict": result.scan_result.verdict.value,
                 "message": result.scan_result.message,
+                "category_results": {
+                    key: {
+                        "verdict": value.verdict.value,
+                        "matches": [
+                            {
+                                "term": match.term,
+                                "tier": match.tier.value,
+                                "reason": match.reason,
+                                "negated": match.negated,
+                                "category": match.category,
+                                "start": match.start,
+                                "end": match.end,
+                            }
+                            for match in value.matches
+                        ],
+                    }
+                    for key, value in result.scan_result.category_results.items()
+                },
                 "matches": [
                     {
                         "term": match.term,
                         "tier": match.tier.value,
                         "reason": match.reason,
                         "negated": match.negated,
+                        "category": match.category,
                         "start": match.start,
                         "end": match.end,
                     }
@@ -366,5 +477,5 @@ def api_scan(request: ScanRequest):
                 ],
             }
             for result in results
-        ]
+        ],
     }

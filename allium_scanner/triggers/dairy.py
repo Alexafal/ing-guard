@@ -42,6 +42,9 @@ DIRECT = (
     "creme",
     "crema",
     "buttermilk",
+    "susu",
+    "keju",
+    # TODO(review): confidence for Indonesian terms.
 )
 
 HIDDEN = {

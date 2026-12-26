@@ -50,3 +50,39 @@ def test_indonesian_item_verdict():
     response = client.post("/api/scan", json=payload)
     assert response.status_code == 200
     assert response.json()["results"][0]["verdict"] == "RISKY"
+
+
+def test_unknown_category_returns_422():
+    payload = {"items": [{"name": "Pesto Pasta"}], "categories": ["not_a_category"]}
+    response = client.post("/api/scan", json=payload)
+    assert response.status_code == 422
+
+
+def test_empty_category_selection_returns_422():
+    payload = {"items": [{"name": "Pesto Pasta"}], "categories": []}
+    response = client.post("/api/scan", json=payload)
+    assert response.status_code == 422
+
+
+def test_different_selections_change_verdict():
+    payload_allium = {
+        "items": [{"name": "Pesto Pasta"}],
+        "categories": ["allium"],
+    }
+    payload_none_allergen = {
+        "items": [{"name": "Pesto Pasta"}],
+        "categories": ["peanut"],
+    }
+    first = client.post("/api/scan", json=payload_allium).json()["results"][0]["verdict"]
+    second = client.post("/api/scan", json=payload_none_allergen).json()["results"][0]["verdict"]
+    assert first == "CHECK"
+    assert second == "LIKELY_SAFE"
+
+
+def test_api_match_includes_category():
+    payload = {"items": [{"name": "Pesto Pasta"}], "categories": ["allium"]}
+    response = client.post("/api/scan", json=payload)
+    assert response.status_code == 200
+    match = response.json()["results"][0]["matches"][0]
+    assert match["category"] == "allium"
+    assert "category_results" in response.json()["results"][0]

@@ -1,10 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Check a menu for hidden onion and garlic{% endblock %}
 {% block content %}
-  <h1>Check a menu for hidden onion and garlic.</h1>
-  <p class="lede">Paste a menu. We flag dishes that contain, or may contain, onion, garlic, shallot, leek, chive and other alliums.</p>
+  <h1>Check a menu for ingredients you avoid.</h1>
+  <p class="lede">Paste a menu. We flag dishes that contain, or may contain, the ingredients you choose below.</p>
 
   <form method="post" action="/" class="scan-form" id="scan-form" novalidate>
+    <fieldset class="category-fieldset">
+      <legend>What do you avoid?</legend>
+      {% for group in category_groups %}
+      <div class="category-group">
+        <p class="category-group-label">{{ group.label }}</p>
+        {% for item in group["items"] %}
+        <label class="category-option">
+          <input type="checkbox" name="categories" value="{{ item.key }}" {% if item.key in selected_categories %}checked{% endif %}>
+          {{ item.label }}
+        </label>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <p class="helper">Your choice stays in this browser only. We do not store it on the server.</p>
+    </fieldset>
+
     <label for="menu-text">Paste menu text</label>
     <textarea id="menu-text" name="menu_text" rows="8" placeholder="Dish name - ingredients&#10;Dish name: ingredients">{{ menu_text }}</textarea>
     <p class="helper">One dish per blank line, or one dish per line. Use "Name - description" or "Name: description". Prices are stripped.</p>
@@ -62,7 +78,7 @@
       <h2>Triggers found anywhere in the text</h2>
       <ul class="matches">
         {% for m in safety_matches %}
-        <li><strong>{{ m.term }}</strong> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
+        <li><strong>{{ m.term }}</strong> <span class="category-label">{{ m.category_label }}</span> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
         {% endfor %}
       </ul>
       <p class="helper">Grouping can be wrong. Check these triggers against the menu.</p>
@@ -88,7 +104,7 @@
         {% if dish.matches %}
         <ul class="matches">
           {% for m in dish.matches %}
-          <li><strong>{{ m.term }}</strong> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
+          <li><strong>{{ m.term }}</strong> <span class="category-label">{{ m.category_label }}</span> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
           {% endfor %}
         </ul>
         {% else %}
@@ -98,7 +114,7 @@
       {% endfor %}
     </ul>
 
-    <p class="disclaimer">No known triggers found is not a guarantee. Always confirm with the restaurant.</p>
+    <p class="disclaimer">We flag ingredients named in the text. We cannot detect cross-contact or confirm what the kitchen does. Always confirm with the restaurant.</p>
   </section>
   {% endif %}
 {% endblock %}
@@ -166,6 +182,27 @@
       btn.disabled = true;
       btn.textContent = 'Reading...';
       if (loading) loading.classList.remove('is-hidden');
+    });
+  })();
+
+  (function () {
+    var KEY = 'ing_guard_categories';
+    var boxes = document.querySelectorAll('input[name="categories"]');
+    if (!boxes.length) return;
+    try {
+      var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (Array.isArray(saved) && saved.length) {
+        boxes.forEach(function (box) {
+          box.checked = saved.indexOf(box.value) !== -1;
+        });
+      }
+    } catch (e) {}
+    boxes.forEach(function (box) {
+      box.addEventListener('change', function () {
+        var chosen = [];
+        boxes.forEach(function (b) { if (b.checked) chosen.push(b.value); });
+        try { localStorage.setItem(KEY, JSON.stringify(chosen)); } catch (e) {}
+      });
     });
   })();
 </script>
