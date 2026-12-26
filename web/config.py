@@ -16,6 +16,7 @@ def _int(name: str, default: int) -> int:
 # Defaults are safe for local use. Override in .env for production.
 MAX_ITEMS = _int("MAX_ITEMS", 200)
 MAX_TEXT_CHARS = _int("MAX_TEXT_CHARS", 20000)
+MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 8)
 
 # OCR settings (Slice 4). Tesseract is a system binary; TESSERACT_CMD
 # overrides its path (needed on Windows, where it is not on PATH).

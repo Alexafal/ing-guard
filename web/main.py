@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Request
+import io
+
+from PIL import Image
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -12,7 +16,9 @@ from markupsafe import Markup, escape
 from pydantic import BaseModel, Field
 
 from allium_scanner import MenuItem, parse_menu_text, scan_menu
-from .config import MAX_ITEMS, MAX_TEXT_CHARS
+from allium_scanner.ocr import OcrError, OcrUnavailableError
+import allium_scanner.ocr as ocr_module
+from .config import MAX_ITEMS, MAX_TEXT_CHARS, MAX_UPLOAD_MB
 
 app = FastAPI(title="Allium scanner")
 
@@ -66,14 +72,18 @@ templates.env.filters["highlight"] = highlight_text
 def index(request: Request):
     return templates.TemplateResponse(
         request, "index.html",
-        {"menu_text": "", "empty": True, "error": None, "results": None, "summary": None},
+        {
+            "menu_text": "", "empty": True, "error": None, "results": None,
+            "summary": None, "ocr": False, "max_upload_mb": MAX_UPLOAD_MB,
+        },
     )
 
 
 @app.post("/", response_class=HTMLResponse)
-def scan_form(request: Request, menu_text: str = Form(default="")):
+def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Form(default="")):
     menu_text = menu_text or ""
     empty = not menu_text.strip()
+    from_ocr = ocr.strip().lower() in ("1", "true", "yes", "on")
     error = None
     results = None
     summary = None
@@ -81,7 +91,11 @@ def scan_form(request: Request, menu_text: str = Form(default="")):
     if empty:
         return templates.TemplateResponse(
             request, "index.html",
-            {"menu_text": menu_text, "empty": True, "error": None, "results": None, "summary": None},
+            {
+                "menu_text": menu_text, "empty": True, "error": None,
+                "results": None, "summary": None, "ocr": False,
+                "max_upload_mb": MAX_UPLOAD_MB,
+            },
         )
 
     items = parse_menu_text(menu_text)
@@ -96,7 +110,7 @@ def scan_form(request: Request, menu_text: str = Form(default="")):
             error = "Input is too long."
         else:
             try:
-                scanned = scan_menu(items)
+                scanned = scan_menu(items, source="ocr" if from_ocr else "text")
             except ValueError as exc:
                 error = str(exc)
             else:
@@ -142,6 +156,127 @@ def scan_form(request: Request, menu_text: str = Form(default="")):
             "error": error,
             "results": results,
             "summary": summary,
+            "ocr": from_ocr,
+            "max_upload_mb": MAX_UPLOAD_MB,
+        },
+    )
+
+
+@app.post("/upload", response_class=HTMLResponse)
+def upload(request: Request, file: UploadFile = File(...)):
+    """Read a menu photo with OCR, then show a review page.
+
+    This is a plain `def` (not `async def`) on purpose: FastAPI runs it in a
+    threadpool, so the blocking Tesseract call does not freeze the event loop
+    and other requests keep being served while OCR runs.
+    """
+    max_bytes = MAX_UPLOAD_MB * 1024 * 1024
+    data = bytearray()
+    try:
+        while True:
+            chunk = file.file.read(65536)
+            if not chunk:
+                break
+            if len(data) + len(chunk) > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File is too large. The limit is {MAX_UPLOAD_MB} MB.",
+                )
+            data.extend(chunk)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=400, detail="Could not read the upload."
+        )
+    finally:
+        try:
+            file.file.close()
+        except Exception:
+            pass
+
+    if not data:
+        raise HTTPException(status_code=400, detail="No file uploaded.")
+
+    # Validate by actually opening with Pillow. Do not trust the filename or
+    # the Content-Type header.
+    try:
+        probe = Image.open(io.BytesIO(data))
+        image_format = probe.format
+        probe.close()
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Could not read image. Use a JPEG, PNG, or WebP photo.",
+        )
+
+    if image_format not in ("JPEG", "PNG", "WEBP"):
+        raise HTTPException(
+            status_code=415,
+            detail="Unsupported image type. Use JPEG, PNG, or WebP.",
+        )
+
+    try:
+        with Image.open(io.BytesIO(data)) as check:
+            check.verify()
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Could not read image. Use a JPEG, PNG, or WebP photo.",
+        )
+
+    extract_fn = ocr_module.extract_text
+    global_fn = globals().get("extract_text")
+    if callable(global_fn) and global_fn is not extract_fn:
+        extract_fn = global_fn
+
+    try:
+        ocr_result = extract_fn(bytes(data))
+    except OcrUnavailableError:
+        raise HTTPException(
+            status_code=503,
+            detail="OCR is not available. Install Tesseract to read photos.",
+        )
+    except OcrError as error:
+        message = str(error).lower()
+        if "too large" in message or "pixels" in message:
+            raise HTTPException(
+                status_code=400,
+                detail="Image is too large. Try a smaller photo.",
+            )
+        if "no text" in message:
+            raise HTTPException(
+                status_code=400,
+                detail="No text found in the image. Retake the photo in better light.",
+            )
+        if "timeout" in message or "timed out" in message:
+            raise HTTPException(
+                status_code=408,
+                detail="Reading the photo took too long. Try a smaller image.",
+            )
+        raise HTTPException(
+            status_code=400,
+            detail="Could not read the text in this photo. Try a clearer image.",
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Could not read the text in this photo. Try a clearer image.",
+        )
+
+    if not ocr_result.text.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="No text found in the image. Retake the photo in better light.",
+        )
+
+    return templates.TemplateResponse(
+        request, "review.html",
+        {
+            "menu_text": ocr_result.text,
+            "warnings": ocr_result.warnings,
+            "mean_confidence": ocr_result.mean_confidence,
+            "max_upload_mb": MAX_UPLOAD_MB,
         },
     )
 

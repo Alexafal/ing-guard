@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Review the text we read{% endblock %}
+{% block content %}
+  <h1>Review the text we read.</h1>
+  <p class="lede">Check the text below. Fix any mistakes, then scan.</p>
+
+  {% if warnings %}
+  <div class="ocr-warnings" role="status" aria-live="polite">
+    {% for w in warnings %}
+    <p class="state state--warning">{{ w }}</p>
+    {% endfor %}
+    <p class="helper">OCR mean confidence: {{ "%.0f"|format(mean_confidence) }}%.</p>
+  </div>
+  {% endif %}
+
+  <form method="post" action="/" class="scan-form" id="review-form" novalidate>
+    <input type="hidden" name="ocr" value="1">
+    <label for="menu-text">Menu text read from the photo</label>
+    <textarea id="menu-text" name="menu_text" rows="10">{{ menu_text }}</textarea>
+    <p class="helper">One dish per blank line. Use "Name - description" or "Name: description". Prices are stripped.</p>
+    <div class="actions">
+      <button type="submit" class="btn-primary" id="scan-btn">Scan menu</button>
+      <a class="link-btn" href="/">Upload a different photo</a>
+    </div>
+  </form>
+
+  <p class="disclaimer">Read from a photo. Compare with the menu.</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var form = document.getElementById('review-form');
+    var btn = document.getElementById('scan-btn');
+    if (!form || !btn) return;
+    form.addEventListener('submit', function () {
+      btn.disabled = true;
+      btn.textContent = 'Scanning...';
+    });
+  })();
+</script>
+{% endblock %}

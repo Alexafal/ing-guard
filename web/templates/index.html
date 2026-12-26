@@ -16,6 +16,19 @@
 
   <p class="state state--loading is-hidden" id="loading">Scanning...</p>
 
+  <div class="divider" role="separator"><span>or</span></div>
+
+  <form method="post" action="/upload" enctype="multipart/form-data" class="upload-form" id="upload-form" novalidate>
+    <label for="photo">Upload a photo of a menu</label>
+    <input id="photo" name="file" type="file" accept="image/*" capture="environment" required>
+    <img id="photo-preview" class="photo-preview is-hidden" alt="Selected photo preview">
+    <div class="actions">
+      <button type="submit" class="btn-primary" id="upload-btn">Read menu from photo</button>
+    </div>
+    <p class="helper">JPEG, PNG, or WebP. Up to {{ max_upload_mb }} MB. The photo stays in memory and is not stored.</p>
+  </form>
+  <p class="state state--loading is-hidden" id="upload-loading">Reading menu... this can take up to 30 seconds.</p>
+
   {% if error %}
   <p class="state state--error" id="error">{{ error }}</p>
   {% endif %}
@@ -26,6 +39,9 @@
 
   {% if results %}
   <section class="results" aria-live="polite" aria-label="Scan results">
+    {% if ocr %}
+    <p class="ocr-banner" role="status">Read from a photo. Compare with the menu.</p>
+    {% endif %}
     <p class="summary">{{ summary }}</p>
 
     <div class="filters" role="group" aria-label="Filter results">
@@ -98,6 +114,32 @@
     form.addEventListener('submit', function () {
       btn.disabled = true;
       btn.textContent = 'Scanning...';
+      if (loading) loading.classList.remove('is-hidden');
+    });
+  })();
+
+  (function () {
+    var input = document.getElementById('photo');
+    var preview = document.getElementById('photo-preview');
+    if (!input || !preview) return;
+    input.addEventListener('change', function () {
+      if (input.files && input.files[0]) {
+        preview.src = URL.createObjectURL(input.files[0]);
+        preview.classList.remove('is-hidden');
+      } else {
+        preview.classList.add('is-hidden');
+      }
+    });
+  })();
+
+  (function () {
+    var form = document.getElementById('upload-form');
+    var btn = document.getElementById('upload-btn');
+    var loading = document.getElementById('upload-loading');
+    if (!form || !btn) return;
+    form.addEventListener('submit', function () {
+      btn.disabled = true;
+      btn.textContent = 'Reading...';
       if (loading) loading.classList.remove('is-hidden');
     });
   })();
