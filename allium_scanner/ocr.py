@@ -158,7 +158,7 @@ def _extract_gemini(image_bytes: bytes) -> OcrResult:
         raise OcrUnavailableError(
             "Gemini API key is not set. Add GEMINI_API_KEY to .env."
         )
-    model = _setting("GEMINI_MODEL", "gemini-1.5-flash")
+    model = _setting("GEMINI_MODEL", "gemini-3.5-flash")
 
     # Detect mime type from the bytes.
     mime_type = "image/jpeg"

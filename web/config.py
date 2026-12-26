@@ -1,6 +1,20 @@
 """Settings read from environment variables."""
 
 import os
+from pathlib import Path
+
+# Load a local .env file if present (simple, no extra dependency).
+_env_path = Path(__file__).resolve().parent.parent / ".env"
+if _env_path.exists():
+    for _line in _env_path.read_text().splitlines():
+        _line = _line.strip()
+        if not _line or _line.startswith("#") or "=" not in _line:
+            continue
+        _key, _value = _line.split("=", 1)
+        _key = _key.strip()
+        _value = _value.strip().strip('"').strip("'")
+        if _key and _key not in os.environ:
+            os.environ[_key] = _value
 
 
 def _int(name: str, default: int) -> int:
@@ -23,7 +37,7 @@ MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 8)
 OCR_LANGS = os.environ.get("OCR_LANGS", "eng+ind")
 OCR_ENGINE = os.environ.get("OCR_ENGINE", "tesseract")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY") or None
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-1.5-flash")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
 TESSERACT_CMD = os.environ.get("TESSERACT_CMD") or None
 OCR_TIMEOUT_SECONDS = _int("OCR_TIMEOUT_SECONDS", 30)
 # Reject images whose pixel count exceeds this to avoid decompression bombs.
