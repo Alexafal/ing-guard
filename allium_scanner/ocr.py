@@ -189,6 +189,13 @@ def extract_text(image_bytes: bytes) -> OcrResult:
             continue
         conf_raw = data["conf"][index]
         try:
+            _conf_check = float(conf_raw)
+        except (TypeError, ValueError):
+            _conf_check = 0.0
+        # Drop very low-confidence words (usually OCR gibberish).
+        if _conf_check < 30:
+            continue
+        try:
             conf = float(conf_raw)
         except (TypeError, ValueError):
             conf = 0.0

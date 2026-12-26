@@ -19,6 +19,16 @@ _PRICE_PATTERNS = (
 )
 
 
+def _is_gibberish(name: str) -> bool:
+    """Drop OCR junk like phone numbers and random symbol runs."""
+    letters = sum(1 for char in name if char.isalpha())
+    if letters < 3:
+        return True
+    if letters / max(len(name), 1) < 0.4:
+        return True
+    return False
+
+
 @dataclass
 class MenuItem:
     name: str
@@ -98,7 +108,7 @@ def parse_menu_text(text: str) -> List[MenuItem]:
             if not line:
                 continue
             name, description = _split_name_desc(line)
-            if name:
+            if name and not _is_gibberish(name):
                 items.append(MenuItem(name=name, description=description))
         return items
 
@@ -118,7 +128,7 @@ def parse_menu_text(text: str) -> List[MenuItem]:
             description = (description + " " + rest).strip() if description else rest
             description = _strip_price(description)
 
-        if name:
+        if name and not _is_gibberish(name):
             items.append(MenuItem(name=name, description=description))
     return items
 
