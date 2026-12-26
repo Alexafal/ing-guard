@@ -232,11 +232,13 @@ def upload(request: Request, file: UploadFile = File(...), engine: str = Form(de
 
     try:
         ocr_result = extract_fn(bytes(data), engine=engine)
-    except OcrUnavailableError:
-        raise HTTPException(
-            status_code=503,
-            detail="OCR is not available. Install Tesseract to read photos.",
-        )
+    except OcrUnavailableError as error:
+        message = str(error)
+        if "tesseract" in message.lower():
+            detail = "OCR is not available. Install Tesseract to read photos."
+        else:
+            detail = message
+        raise HTTPException(status_code=503, detail=detail)
     except OcrError as error:
         message = str(error).lower()
         if "too large" in message or "pixels" in message:
@@ -256,7 +258,7 @@ def upload(request: Request, file: UploadFile = File(...), engine: str = Form(de
             )
         raise HTTPException(
             status_code=400,
-            detail="Could not read the text in this photo. Try a clearer image.",
+            detail=f"Could not read the text in this photo: {error}",
         )
     except Exception:
         raise HTTPException(
