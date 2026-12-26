@@ -85,8 +85,25 @@ def parse_menu_text(text: str) -> List[MenuItem]:
     - A single line can use 'Name - description' or 'Name: description'.
     - Trailing prices are stripped.
     """
+    text = text.strip()
+    if not text:
+        return []
+
+    # When the text has no blank lines (common in OCR output, where each
+    # line is one dish), treat every non-empty line as its own item.
+    if "\n\n" not in text and "\r\n\r\n" not in text:
+        items = []
+        for line in text.splitlines():
+            line = re.sub(r"\s+", " ", line.strip())
+            if not line:
+                continue
+            name, description = _split_name_desc(line)
+            if name:
+                items.append(MenuItem(name=name, description=description))
+        return items
+
     items = []
-    for block in re.split(r"\n\s*\n", text.strip()):
+    for block in re.split(r"\n\s*\n", text):
         lines = [
             re.sub(r"\s+", " ", line.strip())
             for line in block.splitlines()
