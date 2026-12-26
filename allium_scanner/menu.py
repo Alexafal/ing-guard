@@ -20,11 +20,16 @@ _PRICE_PATTERNS = (
 
 
 def _is_gibberish(name: str) -> bool:
-    """Drop OCR junk like phone numbers and random symbol runs."""
+    """Drop OCR junk like phone numbers, headers, and symbol runs."""
     letters = sum(1 for char in name if char.isalpha())
     if letters < 3:
         return True
     if letters / max(len(name), 1) < 0.4:
+        return True
+    # Drop phone numbers and URLs.
+    if any(token in name.lower() for token in ("http", ".com", "www")):
+        return True
+    if sum(1 for ch in name if ch.isdigit()) >= 4:
         return True
     return False
 
