@@ -22,14 +22,14 @@ MAX_INPUT_CHARS = 5000
 # Hyphens join one idea ("garlic-free"), so they become spaces during
 # normalization. Commas and other punctuation stay, so the negation window
 # cannot jump over them.
-_DASHES = str.maketrans({
+_DASHES = {
     "-": " ",
     "\u2010": " ",  # hyphen
     "\u2011": " ",  # non-breaking hyphen
     "\u2013": " ",  # en dash
     "\u2014": " ",  # em dash
     "\u2212": " ",  # minus sign
-})
+}
 
 # Anything that is not a lowercase letter, digit, or space splits the
 # "words before" window (for example a comma).
@@ -54,6 +54,8 @@ class Match:
     tier: Tier
     reason: str
     negated: bool = False
+    start: int = 0
+    end: int = 0
 
 
 @dataclass(frozen=True)
@@ -64,14 +66,31 @@ class ScanResult:
     message: str
 
 
-def _normalize(text: str) -> str:
-    """Lowercase, remove accents, turn hyphens into spaces, collapse spaces."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    without_accents = "".join(
-        char for char in decomposed if not unicodedata.combining(char)
+def _normalize_char(char: str) -> str:
+    """Normalize one character without changing the string length."""
+    # Strip an accent only if it keeps the character count at one.
+    decomposed = unicodedata.normalize("NFKD", char)
+    stripped = "".join(
+        part for part in decomposed if not unicodedata.combining(part)
     )
-    cleaned = without_accents.lower().translate(_DASHES)
-    return re.sub(r"\s+", " ", cleaned).strip()
+    if len(stripped) != 1:
+        stripped = char
+
+    # Lowercase only if it keeps the character count at one.
+    lowered = stripped.lower()
+    if len(lowered) != 1:
+        lowered = char
+
+    # Hyphens join one idea, so they become spaces.
+    return _DASHES.get(lowered, lowered)
+
+
+def _normalize(text: str) -> str:
+    """Normalize text one character at a time, keeping the length.
+
+    Offsets found in the normalized text then point into the original text.
+    """
+    return "".join(_normalize_char(char) for char in text)
 
 
 def _build_patterns() -> tuple:
@@ -189,7 +208,17 @@ def scan(dish: str, description: str = "") -> ScanResult:
             spans.append((start, end))
             negated = _is_negated(text, start, end)
             found_hits.append(
-                (start, Match(term=term, tier=tier, reason=reason, negated=negated))
+                (
+                    start,
+                    Match(
+                        term=term,
+                        tier=tier,
+                        reason=reason,
+                        negated=negated,
+                        start=start,
+                        end=end,
+                    ),
+                )
             )
         remaining = _mask_spans(remaining, spans)
 
