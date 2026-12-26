@@ -16,6 +16,7 @@ from markupsafe import Markup, escape
 from pydantic import BaseModel, Field
 
 from allium_scanner import MenuItem, parse_menu_text, scan_menu
+from allium_scanner.checker import scan as scan_text
 from allium_scanner.ocr import OcrError, OcrUnavailableError
 import allium_scanner.ocr as ocr_module
 from .config import MAX_ITEMS, MAX_TEXT_CHARS, MAX_UPLOAD_MB
@@ -87,6 +88,7 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
     error = None
     results = None
     summary = None
+    safety_matches = []
 
     if empty:
         return templates.TemplateResponse(
@@ -94,7 +96,7 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
             {
                 "menu_text": menu_text, "empty": True, "error": None,
                 "results": None, "summary": None, "ocr": False,
-                "max_upload_mb": MAX_UPLOAD_MB,
+                "safety_matches": [], "max_upload_mb": MAX_UPLOAD_MB,
             },
         )
 
@@ -148,6 +150,26 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
                     f"{counts['safe']} no known triggers found."
                 )
 
+                # Safety net: scan the full raw text as one block. A grouping
+                # error cannot hide a trigger that appears anywhere.
+                safety_matches = []
+                try:
+                    safety_result = scan_text(
+                        menu_text, "", source="ocr" if from_ocr else "text"
+                    )
+                except (TypeError, ValueError):
+                    safety_result = None
+                if safety_result is not None:
+                    for m in safety_result.matches:
+                        safety_matches.append(
+                            {
+                                "term": m.term,
+                                "tier": TIER_LABEL.get(m.tier.value, m.tier.value),
+                                "reason": m.reason,
+                                "negated": m.negated,
+                            }
+                        )
+
     return templates.TemplateResponse(
         request, "index.html",
         {
@@ -157,6 +179,7 @@ def scan_form(request: Request, menu_text: str = Form(default=""), ocr: str = Fo
             "results": results,
             "summary": summary,
             "ocr": from_ocr,
+            "safety_matches": safety_matches,
             "max_upload_mb": MAX_UPLOAD_MB,
         },
     )

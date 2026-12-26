@@ -57,6 +57,18 @@
     {% endif %}
     <p class="summary">{{ summary }}</p>
 
+    {% if safety_matches %}
+    <section class="safety-net" aria-live="polite" aria-label="Triggers found anywhere in the text">
+      <h2>Triggers found anywhere in the text</h2>
+      <ul class="matches">
+        {% for m in safety_matches %}
+        <li><strong>{{ m.term }}</strong> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
+        {% endfor %}
+      </ul>
+      <p class="helper">Grouping can be wrong. Check these triggers against the menu.</p>
+    </section>
+    {% endif %}
+
     <div class="filters" role="group" aria-label="Filter results">
       <button type="button" class="filter is-active" data-filter="all">All</button>
       <button type="button" class="filter" data-filter="risky">Contains</button>
