@@ -13,3 +13,7 @@ __pycache__/
 # Local databases and OS clutter
 *.sqlite
 .DS_Store
+
+# Sample menu photos (kept locally, not committed)
+sample_menu.*
+samplemenu*.*

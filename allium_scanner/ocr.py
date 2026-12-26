@@ -147,6 +147,7 @@ def _extract_rapidocr(image_bytes: bytes, columns=None) -> OcrResult:
         low_confidence_ratio=low_ratio,
         warnings=warnings,
         source="ocr",
+        column_texts=[text] if text.strip() else [],
     )
 
 
@@ -235,6 +236,7 @@ def _extract_gemini(image_bytes: bytes, columns=None) -> OcrResult:
         low_confidence_ratio=0.0,
         warnings=warnings,
         source="ocr",
+        column_texts=[text] if text.strip() else [],
     )
 
 
@@ -438,15 +440,25 @@ def group_words_into_lines(data):
 
 
 def group_lines_into_blocks(lines):
-    """Group a flat list of text lines into dish blocks by blank gaps.
+    """Group a flat list of text lines into dish blocks.
 
-    This is a small helper for callers that already have lines. It keeps
-    the same median-spacing rule as group_words_into_lines.
+    Blank lines separate blocks. Without blank lines, all lines form one
+    block, because there is no position data to measure gaps.
     """
     if not lines:
         return []
-    # Without y positions we cannot measure gaps; return one block.
-    return [list(lines)]
+    blocks = []
+    current = []
+    for line in lines:
+        if str(line).strip() == "":
+            if current:
+                blocks.append(current)
+                current = []
+        else:
+            current.append(str(line).strip())
+    if current:
+        blocks.append(current)
+    return blocks if blocks else [[]]
 
 
 def group_words_into_blocks(data):

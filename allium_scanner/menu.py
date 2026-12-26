@@ -36,9 +36,8 @@ def _is_gibberish(name: str) -> bool:
         return True
     # Drop common menu section headers.
     headers = {
-        "appetizers", "appetiser", "soup", "soups", "fried rice", "chop suey",
-        "chow fun", "egg foo young", "desserts", "beverages", "sides",
-        "entrees", "mains", "specials",
+        "appetizers", "appetiser", "soups", "desserts", "beverages",
+        "sides", "entrees", "mains", "specials", "menu",
     }
     if name.strip().lower() in headers:
         return True
