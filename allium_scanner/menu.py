@@ -1,0 +1,115 @@
+"""Batch scanning helpers for whole menus."""
+
+from __future__ import annotations
+
+import csv
+import re
+from dataclasses import dataclass
+from typing import List
+
+from .checker import ScanResult, Verdict, scan
+
+MAX_ITEMS = 200
+
+_PRICE_PATTERNS = (
+    re.compile(r"\s*Rp\s*[\d][\d.,]*\s*$", re.IGNORECASE),
+    re.compile(r"\s*\$\s*[\d][\d.,]*\s*$"),
+    re.compile(r"\s*\d+(?:\.\d+)?k\s*$", re.IGNORECASE),
+    re.compile(r"\s*\d+(?:\.\d+)?\s*$"),
+)
+
+
+@dataclass
+class MenuItem:
+    name: str
+    description: str = ""
+
+
+@dataclass
+class ItemResult:
+    item: MenuItem
+    scan_result: ScanResult
+
+
+def _strip_price(text: str) -> str:
+    """Remove a trailing price from a string. Simple and limited."""
+    result = text.strip()
+    for pattern in _PRICE_PATTERNS:
+        result = pattern.sub("", result).strip()
+    return result
+
+
+def _split_name_desc(line: str):
+    """Split 'Name - desc' or 'Name: desc' on one line."""
+    line = _strip_price(line)
+    for separator in (" - ", ": ", " – "):
+        if separator in line:
+            name, desc = line.split(separator, 1)
+            return name.strip(), _strip_price(desc.strip())
+    return line.strip(), ""
+
+
+def scan_menu(items: List[MenuItem]) -> List[ItemResult]:
+    """Scan many menu items. One bad item does not crash the whole scan."""
+    if len(items) > MAX_ITEMS:
+        raise ValueError(
+            f"Too many items ({len(items)}). The limit is {MAX_ITEMS}."
+        )
+
+    results = []
+    for item in items:
+        try:
+            scan_result = scan(item.name, item.description)
+        except (TypeError, ValueError) as error:
+            combined = ", ".join(
+                part for part in (item.name.strip(), item.description.strip()) if part
+            )
+            scan_result = ScanResult(
+                verdict=Verdict.CHECK,
+                matches=(),
+                text=combined,
+                message=f"Could not scan this item: {error}",
+            )
+        results.append(ItemResult(item=item, scan_result=scan_result))
+    return results
+
+
+def parse_menu_text(text: str) -> List[MenuItem]:
+    """Parse pasted menu text into MenuItem objects.
+
+    Rules (kept simple):
+    - A blank line separates dishes.
+    - In a block, line 1 is the name; the rest is the description.
+    - A single line can use 'Name - description' or 'Name: description'.
+    - Trailing prices are stripped.
+    """
+    items = []
+    for block in re.split(r"\n\s*\n", text.strip()):
+        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        if not lines:
+            continue
+
+        name, description = _split_name_desc(lines[0])
+        if len(lines) > 1:
+            rest = " ".join(lines[1:])
+            description = (description + " " + rest).strip() if description else rest
+            description = _strip_price(description)
+
+        if name:
+            items.append(MenuItem(name=name, description=description))
+    return items
+
+
+def load_menu_csv(path: str) -> List[MenuItem]:
+    """Load a CSV file with columns 'name' and 'description'."""
+    items = []
+    with open(path, newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            items.append(
+                MenuItem(
+                    name=(row.get("name") or "").strip(),
+                    description=(row.get("description") or "").strip(),
+                )
+            )
+    return items
