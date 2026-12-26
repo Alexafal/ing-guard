@@ -32,7 +32,7 @@ DIRECT = (
     "aglio", "cipolla", "porro",
     "knoblauch", "zwiebel", "schnittlauch", "lauch",
     # Indonesian / Malay ("bawang" covers putih, merah, bombay, goreng, daun)
-    "bawang", "kucai", "kuchai",
+    "kucai", "kuchai",
     # Japanese / Chinese / Thai / Hindi (romanized)
     "negi", "tamanegi", "ninniku", "nira", "jiucai", "kratiem",
     "lehsun", "pyaz",
