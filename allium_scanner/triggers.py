@@ -10,8 +10,11 @@ Rules for editing:
 # Tier 1: the ingredient itself is an allium -> RISKY
 DIRECT = (
     # English
-    "garlic", "onion", "shallot", "scallion", "chive", "leek", "ramps",
-    "ramson", "allium",
+    "garlic", "garlick", "onion", "onoin", "shallot", "shalot",
+    "scallion", "scallin", "chive", "leek", "ramps", "ramp",
+    "ramson", "ramsons", "allium", "alium",
+    # OCR-friendly variants for Indonesian "bawang"
+    "bawang", "bawing", "bawng",
     # French / Spanish / Italian / German
     "ail", "echalote", "oignon", "ciboulette", "poireau",
     "ajo", "cebolla", "cebollino", "puerro",
@@ -45,6 +48,7 @@ HIDDEN = {
     "ketchup": "some brands use onion powder",
     "sriracha": "contains garlic",
     "sambal": "usually shallot/garlic",
+    "sambel": "usually shallot/garlic",
     "terasi": "shrimp paste, often blended with shallot/garlic in sambal",
     "belacan": "shrimp paste, often blended with shallot/garlic in sambal",
     "shrimp paste": "often mixed with shallot/garlic in pastes",

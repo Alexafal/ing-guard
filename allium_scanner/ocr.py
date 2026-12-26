@@ -318,14 +318,24 @@ def split_columns(image, columns=None, gap_ratio=None):
     margin = max(1, int(width * 0.05))
     min_gap = max(2, int(width * gap_ratio))
 
-    cuts = []
+    candidate_gaps = []
     for start, end in runs:
         gap_width = end - start + 1
         if gap_width < min_gap:
             continue
         if start < margin or end > width - margin:
             continue
-        cuts.append((start + end) // 2)
+        candidate_gaps.append((start, end, gap_width))
+
+    if not candidate_gaps:
+        return [image.copy()]
+
+    max_gap = max(gap[2] for gap in candidate_gaps)
+    # Keep only gaps that are at least half as wide as the widest gap.
+    # This avoids splitting on small gutters inside a single column.
+    selected_gaps = [gap for gap in candidate_gaps if gap[2] >= max_gap * 0.5]
+
+    cuts = sorted({(start + end) // 2 for start, end, _ in selected_gaps})
 
     cuts = sorted(set(cuts))
     if not cuts:
