@@ -17,6 +17,8 @@
     <input type="hidden" name="ocr" value="1">
     <fieldset class="category-fieldset">
       <legend>What do you avoid?</legend>
+      <button type="button" class="dropdown-toggle" id="review-categories-toggle" aria-expanded="false" aria-controls="review-categories-panel">Choose categories</button>
+      <div class="dropdown-panel is-hidden" id="review-categories-panel">
       {% for group in category_groups %}
       <div class="category-group">
         <p class="category-group-label">{{ group.label }}</p>
@@ -29,10 +31,13 @@
       </div>
       {% endfor %}
       <p class="helper">Your choice stays in this browser only. We do not store it on the server.</p>
+      </div>
     </fieldset>
 
     <fieldset class="language-fieldset">
       <legend>Menu language (optional hint)</legend>
+      <button type="button" class="dropdown-toggle" id="review-languages-toggle" aria-expanded="false" aria-controls="review-languages-panel">Choose languages</button>
+      <div class="dropdown-panel is-hidden" id="review-languages-panel">
       <p class="helper">Helps OCR and the coverage check. Does not change which ingredients are flagged.</p>
       {% for code, lang in available_languages %}
       <label class="language-option">
@@ -40,6 +45,7 @@
         {{ lang.name }}
       </label>
       {% endfor %}
+      </div>
     </fieldset>
 
     <label for="menu-text">Menu text read from the photo</label>
@@ -56,6 +62,17 @@
 
 {% block scripts %}
 <script>
+  (function () {
+    document.querySelectorAll('.dropdown-toggle').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var panel = document.getElementById(btn.getAttribute('aria-controls'));
+        if (!panel) return;
+        var open = panel.classList.toggle('is-hidden') === false;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
+  })();
+
   (function () {
     var form = document.getElementById('review-form');
     var btn = document.getElementById('scan-btn');
