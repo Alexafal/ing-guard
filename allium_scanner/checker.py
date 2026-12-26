@@ -15,9 +15,14 @@ import unicodedata
 from dataclasses import dataclass, field
 from enum import Enum
 
+from .languages import LANGUAGES
 from .triggers import REGISTRY
 
 MAX_INPUT_CHARS = 5000
+
+# If more than this share of letters use scripts we cannot read, the input
+# is treated as not fully covered.
+UNSUPPORTED_SCRIPT_THRESHOLD = 0.3
 
 # Hyphens join one idea ("garlic-free"), so they become spaces during
 # normalization. Commas and other punctuation stay, so the negation window
@@ -35,8 +40,12 @@ _DASHES = {
 # "words before" window (for example a comma).
 _WORD_SPLIT = re.compile(r"[^a-z0-9\s]+")
 
-NEGATION_BEFORE = ("no", "without", "sans", "sin", "tanpa", "bebas")
-NEGATION_AFTER = ("free",)
+NEGATION_BEFORE = tuple(
+    {cue for language in LANGUAGES.values() for cue in language.negation_before}
+)
+NEGATION_AFTER = tuple(
+    {cue for language in LANGUAGES.values() for cue in language.negation_after}
+)
 
 
 class Verdict(Enum):
@@ -77,25 +86,123 @@ class ScanResult:
     message: str
     source: str = "text"
     category_results: dict[str, CategoryResult] = field(default_factory=dict)
+    languages: tuple[str, ...] = ()
+    coverage: str = "full"
+    coverage_warning: str = ""
+
+
+def _is_latin(char: str) -> bool:
+    try:
+        return "LATIN" in unicodedata.name(char)
+    except ValueError:
+        return False
+
+
+def _is_unspaced_char(char: str) -> bool:
+    code = ord(char)
+    ranges = (
+        (0x4E00, 0x9FFF), (0x3400, 0x4DBF), (0x20000, 0x2A6DF),
+        (0x3040, 0x309F), (0x30A0, 0x30FF),
+        (0x0E00, 0x0E7F), (0x0E80, 0x0EFF),
+        (0x1780, 0x17FF), (0x1000, 0x109F),
+    )
+    return any(lo <= code <= hi for lo, hi in ranges)
+
+
+def _is_unspaced_text(text: str) -> bool:
+    return any(_is_unspaced_char(char) for char in text)
+
+
+def _char_script(char: str) -> str:
+    """Return a broad script name for a character."""
+    code = ord(char)
+    if (0x0041 <= code <= 0x007A) or (0x00C0 <= code <= 0x024F):
+        return "Latin"
+    if 0x0400 <= code <= 0x04FF or 0x0500 <= code <= 0x052F:
+        return "Cyrillic"
+    if 0x0370 <= code <= 0x03FF:
+        return "Greek"
+    if 0x0600 <= code <= 0x06FF or 0x0750 <= code <= 0x077F:
+        return "Arabic"
+    if 0x0590 <= code <= 0x05FF:
+        return "Hebrew"
+    if 0x0900 <= code <= 0x097F:
+        return "Devanagari"
+    if 0x0E00 <= code <= 0x0E7F:
+        return "Thai"
+    if 0x0E80 <= code <= 0x0EFF:
+        return "Lao"
+    if 0x1780 <= code <= 0x17FF:
+        return "Khmer"
+    if 0x1000 <= code <= 0x109F:
+        return "Myanmar"
+    if 0x10A0 <= code <= 0x10FF:
+        return "Georgian"
+    if 0x3040 <= code <= 0x309F:
+        return "Hiragana"
+    if 0x30A0 <= code <= 0x30FF:
+        return "Katakana"
+    if 0x4E00 <= code <= 0x9FFF or 0x3400 <= code <= 0x4DBF:
+        return "Han"
+    if 0xAC00 <= code <= 0xD7AF:
+        return "Hangul"
+    return "Other"
+
+
+def _supported_scripts(languages: tuple[str, ...]) -> set[str]:
+    scripts = set()
+    for code in languages:
+        language = LANGUAGES.get(code)
+        if language is not None:
+            scripts.update(language.scripts)
+    return scripts
+
+
+def _coverage_for(text: str, languages: tuple[str, ...]) -> tuple[str, str]:
+    """Return (coverage, warning) for the input text."""
+    counts: dict[str, int] = {}
+    total = 0
+    for char in text:
+        if char.isalpha():
+            script = _char_script(char)
+            counts[script] = counts.get(script, 0) + 1
+            total += 1
+
+    if total == 0:
+        return "full", ""
+
+    supported = _supported_scripts(languages)
+    unsupported = sum(
+        count for script, count in counts.items() if script not in supported
+    )
+    if unsupported / total > UNSUPPORTED_SCRIPT_THRESHOLD:
+        return "partial", "Language not covered: ask the kitchen."
+    return "full", ""
 
 
 def _normalize_char(char: str) -> str:
     """Normalize one character without changing the string length."""
-    # Strip an accent only if it keeps the character count at one.
-    decomposed = unicodedata.normalize("NFKD", char)
-    stripped = "".join(
-        part for part in decomposed if not unicodedata.combining(part)
-    )
-    if len(stripped) != 1:
-        stripped = char
+    # NFKC per character, but only if the length stays 1:1.
+    nfkc = unicodedata.normalize("NFKC", char)
+    if len(nfkc) == 1:
+        char = nfkc
 
-    # Lowercase only if it keeps the character count at one.
-    lowered = stripped.lower()
-    if len(lowered) != 1:
-        lowered = char
+    # Strip an accent only on Latin letters, and only if length stays 1.
+    if _is_latin(char):
+        decomposed = unicodedata.normalize("NFKD", char)
+        stripped = "".join(
+            part for part in decomposed if not unicodedata.combining(part)
+        )
+        if len(stripped) == 1:
+            char = stripped
+
+    # Lowercase only if the length stays 1.
+    lowered = char.lower()
+    if len(lowered) == 1:
+        char = lowered
 
     # Hyphens join one idea, so they become spaces.
-    return _DASHES.get(lowered, lowered)
+    return _DASHES.get(char, char)
 
 
 def _normalize(text: str) -> str:
@@ -138,7 +245,10 @@ def _compile_category(category_key: str) -> tuple:
     compiled = []
     for term, tier, reason in entries:
         normalized = _normalize(term)
-        pattern = re.compile(r"\b" + re.escape(normalized) + r"(?:es|s)?\b")
+        if _is_unspaced_text(normalized):
+            pattern = re.compile(re.escape(normalized))
+        else:
+            pattern = re.compile(r"\b" + re.escape(normalized) + r"(?:es|s)?\b")
         compiled.append((normalized, pattern, term, tier, reason, category_key))
 
     compiled.sort(key=lambda item: len(item[0]), reverse=True)
@@ -159,7 +269,10 @@ def _apply_exclusions(text: str, exclusions: tuple) -> str:
     remaining = text
     for phrase in exclusions:
         normalized = _normalize(phrase)
-        pattern = re.compile(r"\b" + re.escape(normalized) + r"\b")
+        if _is_unspaced_text(normalized):
+            pattern = re.compile(re.escape(normalized))
+        else:
+            pattern = re.compile(r"\b" + re.escape(normalized) + r"\b")
         spans = [(match.start(), match.end()) for match in pattern.finditer(remaining)]
         remaining = _mask_spans(remaining, spans)
     return remaining
@@ -167,6 +280,16 @@ def _apply_exclusions(text: str, exclusions: tuple) -> str:
 
 def _is_negated(text: str, start: int, end: int) -> bool:
     """Check negation for one match occurrence in normalized text."""
+    term = text[start:end]
+    if _is_unspaced_text(term):
+        window = text[max(0, start - 8):start]
+        if any(cue in window for cue in NEGATION_BEFORE):
+            return True
+        after = text[end:end + 8]
+        if any(cue in after for cue in NEGATION_AFTER):
+            return True
+        return False
+
     before = _WORD_SPLIT.split(text[:start])[-1]
     words_before = before.split()[-2:]
     if any(word in NEGATION_BEFORE for word in words_before):
@@ -321,7 +444,18 @@ def scan(
         (result.verdict for result in category_results.values()),
         key=_verdict_rank,
     )
+    languages = []
+    for category_key in selected:
+        for language in REGISTRY[category_key].languages:
+            if language not in languages:
+                languages.append(language)
+    languages = tuple(languages)
+    coverage, coverage_warning = _coverage_for(combined, languages)
+    if coverage == "partial":
+        verdict = max(verdict, Verdict.CHECK, key=_verdict_rank)
     message = _build_message(verdict, matches)
+    if coverage == "partial":
+        message = coverage_warning if not matches else message + " " + coverage_warning
     return ScanResult(
         verdict=verdict,
         matches=matches,
@@ -329,4 +463,7 @@ def scan(
         message=message,
         source=source,
         category_results=category_results,
+        languages=languages,
+        coverage=coverage,
+        coverage_warning=coverage_warning,
     )

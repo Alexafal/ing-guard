@@ -16,6 +16,7 @@ class Category:
     hidden: dict[str, str]
     context: dict[str, str]
     exclusions: tuple[str, ...] = ()
+    languages: tuple[str, ...] = ("en",)
 
 
 # Tier 1: the ingredient itself is an allium -> RISKY
@@ -36,6 +37,12 @@ DIRECT = (
     # Japanese / Chinese / Thai / Hindi (romanized)
     "negi", "tamanegi", "ninniku", "nira", "jiucai", "kratiem",
     "lehsun", "pyaz",
+    # Native scripts (Step B samples)
+    "大蒜", "洋葱", "葱", "韭菜", "にんにく", "กระเทียม",
+    # Korean
+    "마늘", "양파", "파", "부추", "대파",
+    # Vietnamese
+    "tỏi", "hành", "hẹ", "hành tây", "hành lá",
 )
 
 # Tier 2: often or usually contains allium -> CHECK
@@ -141,6 +148,7 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=(),
+    languages=("en", "id", "fr", "es", "it", "de", "zh", "ja", "ko", "th", "vi"),
 )
 """Negation cues. Handled per occurrence by the checker (see NEGATION RULES).
 

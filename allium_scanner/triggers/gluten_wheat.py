@@ -12,6 +12,7 @@ class Category:
     hidden: dict[str, str]
     context: dict[str, str]
     exclusions: tuple[str, ...] = ()
+    languages: tuple[str, ...] = ("en",)
 
 
 DIRECT = (
@@ -108,4 +109,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
+    languages=('en', 'id'),
 )

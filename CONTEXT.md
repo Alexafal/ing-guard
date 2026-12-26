@@ -4,4 +4,15 @@ common allergens, later diet categories). Wording rule: we flag INGREDIENTS foun
 in text. We cannot detect cross-contact or certification. Never say "safe",
 "allergen-free", or "halal-safe". Selected categories are health data: store
 nothing server-side for now.
+
+PROJECT UPDATE: Multilingual + personalisation. Rules:
+- We support a DECLARED list of languages, each marked reviewed or draft.
+  Text we can't read must NEVER yield LIKELY_SAFE. Show language coverage
+  on every result.
+- All lexicons are scanned together (no reliance on language detection to match).
+- Normalization is script-aware and length-preserving (offsets must stay valid).
+- Personalisation may ADD flags; it must never suppress a built-in trigger.
+- Allergy profiles are health data: minimal collection, no logging, no menu
+  text stored by default, account deletion + export required before launch.
+- No machine translation of menu text in the matching path.
 Prompt: multi-category expansion
