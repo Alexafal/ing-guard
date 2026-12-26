@@ -76,6 +76,9 @@
     {% if safety_matches %}
     <section class="safety-net" aria-live="polite" aria-label="Triggers found anywhere in the text">
       <h2>Triggers found anywhere in the text</h2>
+      {% if safety_coverage_warning %}
+      <p class="state state--warning">{{ safety_coverage_warning }}</p>
+      {% endif %}
       <ul class="matches">
         {% for m in safety_matches %}
         <li><strong>{{ m.term }}</strong> <span class="category-label">{{ m.category_label }}</span> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
@@ -109,6 +112,10 @@
         </ul>
         {% else %}
         <p class="matches-empty">No matches.</p>
+        {% endif %}
+        <p class="coverage-line">{{ dish.coverage_line }}</p>
+        {% if dish.coverage_warning %}
+        <p class="state state--warning">{{ dish.coverage_warning }}</p>
         {% endif %}
       </li>
       {% endfor %}

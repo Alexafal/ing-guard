@@ -28,12 +28,15 @@ def test_category_data_is_clean(category_key):
     context = dict(category.context)
     exclusions = list(category.exclusions)
 
-    # All terms are lowercase strings without accents.
+    # All terms are lowercase strings. Latin-script terms must not carry
+    # accents, because normalization strips them. Other scripts (for example
+    # Vietnamese tone marks) may keep their marks.
     all_terms = direct + list(hidden) + list(context)
     for term in all_terms:
         assert isinstance(term, str) and term
         assert term == term.lower()
-        assert not _normalized_has_accent(term)
+        if term.isascii():
+            assert not _normalized_has_accent(term)
 
     # Exclusions are non-empty strings.
     for exclusion in exclusions:

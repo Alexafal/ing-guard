@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from allium_scanner import MenuItem, parse_menu_text, scan_menu
 from allium_scanner.checker import scan as scan_text
 from allium_scanner.ocr import OcrError, OcrUnavailableError
+from allium_scanner.languages import LANGUAGES
 from allium_scanner.triggers import REGISTRY
 import allium_scanner.ocr as ocr_module
 from .config import MAX_ITEMS, MAX_TEXT_CHARS, MAX_UPLOAD_MB
@@ -150,6 +151,7 @@ def scan_form(
     results = None
     summary = None
     safety_matches = []
+    safety_coverage_warning = ""
 
     try:
         selected = _selected_categories(categories)
@@ -207,6 +209,10 @@ def scan_form(
                                 "category_label": _category_label(m.category),
                             }
                         )
+                    coverage_line = "Checked in: " + ", ".join(
+                        f"{LANGUAGES[code].name} ({LANGUAGES[code].status})"
+                        for code in r.scan_result.languages
+                    ) + "."
                     results.append(
                         {
                             "name": r.item.name,
@@ -217,6 +223,10 @@ def scan_form(
                             "marker": key,
                             "text_html": highlight_text(r.scan_result.text, r.scan_result.matches),
                             "matches": matches,
+                            "languages": r.scan_result.languages,
+                            "coverage": r.scan_result.coverage,
+                            "coverage_warning": r.scan_result.coverage_warning,
+                            "coverage_line": coverage_line,
                         }
                     )
                 n = len(results)
@@ -238,6 +248,7 @@ def scan_form(
                 except (TypeError, ValueError):
                     safety_result = None
                 if safety_result is not None:
+                    safety_coverage_warning = safety_result.coverage_warning
                     for m in safety_result.matches:
                         safety_matches.append(
                             {
@@ -260,6 +271,7 @@ def scan_form(
             "summary": summary,
             "ocr": from_ocr,
             "safety_matches": safety_matches,
+            "safety_coverage_warning": safety_coverage_warning,
             "max_upload_mb": MAX_UPLOAD_MB,
             "selected_categories": selected,
             "category_groups": CATEGORY_GROUPS,
