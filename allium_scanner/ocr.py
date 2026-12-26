@@ -162,6 +162,21 @@ def _extract_gemini(image_bytes: bytes, columns=None) -> OcrResult:
         )
     model = _setting("GEMINI_MODEL", "gemini-3.5-flash")
 
+    # Downscale very large photos so they fit API limits and memory.
+    max_pixels = _setting("MAX_IMAGE_PIXELS", 25_000_000)
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as probe:
+            width, height = probe.size
+            if width * height > max_pixels:
+                scale = (max_pixels / (width * height)) ** 0.5
+                new_size = (max(1, int(width * scale)), max(1, int(height * scale)))
+                resized = probe.convert("RGB").resize(new_size, Image.LANCZOS)
+                buffer = io.BytesIO()
+                resized.save(buffer, format="JPEG", quality=90)
+                image_bytes = buffer.getvalue()
+    except Exception:
+        pass
+
     # Detect mime type from the bytes.
     mime_type = "image/jpeg"
     try:
@@ -481,8 +496,13 @@ def extract_text(image_bytes: bytes, engine: str | None = None, columns=None) ->
     timeout = _setting("OCR_TIMEOUT_SECONDS", 30)
     max_pixels = _setting("MAX_IMAGE_PIXELS", 25_000_000)
 
+    if engine is None:
+        engine = _setting("OCR_ENGINE", "tesseract")
+    engine_name = str(engine).lower()
+
     # Enforce our own pixel limit up front to avoid decompression bombs.
-    # Pillow also has a guard, but we want a clear error message.
+    # Pillow also has a guard, but we want a clear error message. Gemini
+    # downscales large images instead of failing.
     try:
         probe = Image.open(io.BytesIO(image_bytes))
         width, height = probe.size
@@ -490,7 +510,7 @@ def extract_text(image_bytes: bytes, engine: str | None = None, columns=None) ->
     except Exception as error:
         raise OcrError(f"Could not read image: {error}") from error
 
-    if width * height > max_pixels:
+    if width * height > max_pixels and engine_name != "gemini":
         raise OcrError(
             f"Image is too large ({width}x{height} = {width * height} pixels). "
             f"The limit is {max_pixels} pixels."
@@ -505,9 +525,6 @@ def extract_text(image_bytes: bytes, engine: str | None = None, columns=None) ->
     except Exception as error:
         raise OcrError(f"Could not read image: {error}") from error
 
-    if engine is None:
-        engine = _setting("OCR_ENGINE", "tesseract")
-    engine_name = str(engine).lower()
     if engine_name == "rapidocr":
         return _extract_rapidocr(image_bytes, columns=columns)
     if engine_name == "gemini":

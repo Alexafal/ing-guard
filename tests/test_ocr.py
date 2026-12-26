@@ -54,7 +54,7 @@ def test_huge_pixel_count_rejected(monkeypatch):
     monkeypatch.setattr(cfg, "MAX_IMAGE_PIXELS", 10)
     image_bytes = _make_image("hello", size=(10, 10))
     with pytest.raises(OcrError):
-        extract_text(image_bytes)
+        extract_text(image_bytes, engine="tesseract")
 
 
 @pytest.mark.skipif(not TESSERACT_AVAILABLE, reason="tesseract binary not installed")
