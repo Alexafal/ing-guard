@@ -89,4 +89,20 @@ LANGUAGES: dict[str, Language] = {
     ),
 }
 
-__all__ = ["LANGUAGES", "Language"]
+# Map our language codes to Tesseract language pack codes.
+# Tesseract uses three-letter codes (and script variants such as chi_sim).
+TESSERACT_CODES = {
+    "en": "eng",
+    "id": "ind",
+    "fr": "fra",
+    "es": "spa",
+    "it": "ita",
+    "de": "deu",
+    "zh": "chi_sim",
+    "ja": "jpn",
+    "ko": "kor",
+    "th": "tha",
+    "vi": "vie",
+}
+
+__all__ = ["LANGUAGES", "Language", "TESSERACT_CODES"]

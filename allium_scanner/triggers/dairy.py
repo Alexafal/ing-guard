@@ -45,6 +45,13 @@ DIRECT = (
     "buttermilk",
     "susu",
     "keju",
+    # French / Spanish / Italian / German (TODO(review))
+    "lait", "fromage", "beurre", "yaourt", "petit lait",
+    "leche", "mantequilla", "nata", "yogur",
+    "formaggio", "burro", "panna",
+    "milch", "kase", "sahne", "joghurt",
+    # Vietnamese (TODO(review))
+    "sua", "pho mai", "bo", "kem", "sua chua",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -113,5 +120,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
 )

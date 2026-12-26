@@ -22,6 +22,11 @@ DIRECT = (
     "monkey nut",
     # TODO(review): confidence for Indonesian terms.
     "kacang tanah",
+    # French / Spanish / Italian / German (TODO(review))
+    "arachide", "cacahuete", "cacahuate", "mani", "erdnuss", "erdnusse",
+    "nocciolina", "noccioline",
+    # Vietnamese (TODO(review))
+    "dau phong", "lac",
 )
 
 HIDDEN = {
@@ -69,5 +74,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
 )

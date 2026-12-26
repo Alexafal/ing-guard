@@ -30,6 +30,7 @@ try:
         OcrResult,
         OcrUnavailableError,
         extract_text,
+        installed_tesseract_languages,
     )
 
     __all__ += [

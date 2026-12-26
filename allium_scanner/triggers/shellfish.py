@@ -46,6 +46,17 @@ DIRECT = (
     "terasi",
     "belacan",
     "krill",
+    # French / Spanish / Italian / German (TODO(review))
+    "crevette", "crabe", "homard", "moule", "huitre", "coquille",
+    "poulpe",
+    "gamba", "camaron", "cangrejo", "langosta", "mejillon", "ostra",
+    "pulpo",
+    "gambero", "granchio", "aragosta", "cozza", "ostrica", "capasanta",
+    "polpo",
+    "garnele", "krabbe", "hummer", "muschel", "auster", "kalmar",
+    "oktopus",
+    # Vietnamese (TODO(review))
+    "tom", "cua", "muc", "so",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -88,5 +99,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
 )

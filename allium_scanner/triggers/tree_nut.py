@@ -30,6 +30,13 @@ DIRECT = (
     "chestnut",
     "pine nut",
     "pignoli",
+    # French / Spanish / Italian / German (TODO(review))
+    "amande", "noisette", "noix", "cajou", "pistache", "marron",
+    "almendra", "avellana", "nuez", "anacardo", "castana",
+    "mandorla", "nocciola", "noce", "castagna",
+    "mandel", "haselnuss", "walnuss", "pistazie", "kastanie",
+    # Vietnamese (TODO(review))
+    "hat", "dieu", "oc cho",
     # TODO(review): coconut is treated differently as a tree nut across
     # jurisdictions. It is left out of this list until you decide.
 )
@@ -81,5 +88,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en',),
+    languages=('en', 'fr', 'es', 'it', 'de', 'vi'),
 )

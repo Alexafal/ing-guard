@@ -410,6 +410,7 @@ def scan(
     description: str = "",
     source: str = "text",
     categories=("allium",),
+    hint_languages=(),
 ) -> ScanResult:
     """Scan a dish name and an optional description for strict-ingredient triggers."""
     for name, value in (("dish", dish), ("description", description)):
@@ -450,7 +451,15 @@ def scan(
             if language not in languages:
                 languages.append(language)
     languages = tuple(languages)
-    coverage, coverage_warning = _coverage_for(combined, languages)
+    # Optional menu-language hint only widens the coverage check (warnings).
+    # It never changes matching. Unknown codes are ignored.
+    coverage_languages = list(languages)
+    if isinstance(hint_languages, str):
+        hint_languages = (hint_languages,)
+    for code in hint_languages or ():
+        if code in LANGUAGES and code not in coverage_languages:
+            coverage_languages.append(code)
+    coverage, coverage_warning = _coverage_for(combined, tuple(coverage_languages))
     if coverage == "partial":
         verdict = max(verdict, Verdict.CHECK, key=_verdict_rank)
     message = _build_message(verdict, matches)

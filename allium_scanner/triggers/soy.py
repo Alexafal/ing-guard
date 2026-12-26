@@ -41,6 +41,13 @@ DIRECT = (
     "textured vegetable protein",
     "tvp",
     "kedelai",
+    # French / Spanish / Italian / German (TODO(review))
+    "sauce soja",
+    "salsa de soja",
+    "soia", "salsa di soia",
+    "sojasauce",
+    # Vietnamese (TODO(review))
+    "dau nanh", "tuong",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -82,5 +89,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
 )

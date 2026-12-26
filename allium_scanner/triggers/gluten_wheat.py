@@ -33,6 +33,13 @@ DIRECT = (
     "malt",
     "terigu",
     "tepung terigu",
+    # French / Spanish / Italian / German (TODO(review))
+    "ble", "farine", "semoule", "orge", "seigle",
+    "trigo", "harina", "cebada", "centeno",
+    "frumento", "farina", "orzo", "segale",
+    "weizen", "mehl", "gerste", "roggen",
+    # Vietnamese (TODO(review))
+    "bot mi", "luoc mach", "lua mach",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -109,5 +116,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
 )

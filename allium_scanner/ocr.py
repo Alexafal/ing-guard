@@ -480,7 +480,57 @@ def group_words_into_blocks(data):
     """Convenience alias: words -> blocks."""
     return group_words_into_lines(data)
 
-def extract_text(image_bytes: bytes, engine: str | None = None, columns=None) -> OcrResult:
+def installed_tesseract_languages() -> list[str]:
+    """Return the language packs Tesseract has installed.
+
+    Runs ``tesseract --list-langs`` and parses its output. Returns an empty
+    list when Tesseract is missing or the call fails.
+    """
+    import subprocess
+
+    cmd = None
+    try:
+        cmd = _ensure_tesseract()
+    except Exception:
+        return []
+    try:
+        completed = subprocess.run(
+            [cmd, "--list-langs"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except Exception:
+        return []
+    output = (completed.stdout or "") + "\n" + (completed.stderr or "")
+    langs = []
+    for line in output.splitlines():
+        line = line.strip()
+        if not line or line.lower().startswith("list of available"):
+            continue
+        if line not in langs:
+            langs.append(line)
+    return langs
+
+
+def _validate_tesseract_langs(langs: str) -> None:
+    """Raise OcrUnavailableError if a requested pack is not installed."""
+    installed = set(installed_tesseract_languages())
+    if not installed:
+        # Cannot validate without Tesseract; let the real call fail later.
+        return
+    for code in langs.split("+"):
+        code = code.strip()
+        if not code:
+            continue
+        if code not in installed:
+            raise OcrUnavailableError(
+                f"Tesseract language pack '{code}' is not installed. "
+                f"Installed packs: {', '.join(sorted(installed))}. "
+                "Install more with: brew install tesseract-lang (macOS) or "
+                "apt install tesseract-ocr-<lang> (Ubuntu)."
+            )
+
+
+def extract_text(image_bytes: bytes, engine: str | None = None, columns=None, langs=None) -> OcrResult:
     """Turn image bytes into text using Tesseract.
 
     The image is decoded in memory only. It is never written to disk and
@@ -492,13 +542,19 @@ def extract_text(image_bytes: bytes, engine: str | None = None, columns=None) ->
             f"{type(image_bytes).__name__}."
         )
 
-    langs = _setting("OCR_LANGS", "eng+ind")
+    if langs is None:
+        langs = _setting("OCR_LANGS", "eng+ind")
+    langs = str(langs).strip() or _setting("OCR_LANGS", "eng+ind")
     timeout = _setting("OCR_TIMEOUT_SECONDS", 30)
     max_pixels = _setting("MAX_IMAGE_PIXELS", 25_000_000)
 
     if engine is None:
         engine = _setting("OCR_ENGINE", "tesseract")
     engine_name = str(engine).lower()
+
+    # Validate Tesseract language packs up front for the tesseract engine.
+    if engine_name == "tesseract":
+        _validate_tesseract_langs(langs)
 
     # Enforce our own pixel limit up front to avoid decompression bombs.
     # Pillow also has a guard, but we want a clear error message. Gemini

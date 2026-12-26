@@ -31,6 +31,17 @@
       <p class="helper">Your choice stays in this browser only. We do not store it on the server.</p>
     </fieldset>
 
+    <fieldset class="language-fieldset">
+      <legend>Menu language (optional hint)</legend>
+      <p class="helper">Helps OCR and the coverage check. Does not change which ingredients are flagged.</p>
+      {% for code, lang in available_languages %}
+      <label class="language-option">
+        <input type="checkbox" name="menu_languages" value="{{ code }}" {% if code in selected_languages %}checked{% endif %}>
+        {{ lang.name }}
+      </label>
+      {% endfor %}
+    </fieldset>
+
     <label for="menu-text">Menu text read from the photo</label>
     <textarea id="menu-text" name="menu_text" rows="10">{{ menu_text }}</textarea>
     <p class="helper">One dish per blank line, or one dish per line. Use "Name - description" or "Name: description". Prices are stripped.</p>

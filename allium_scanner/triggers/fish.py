@@ -48,6 +48,13 @@ DIRECT = (
     "terasi",
     "belacan",
     "shrimp paste",
+    # French / Spanish / Italian / German (TODO(review))
+    "poisson", "anchois", "thon", "saumon", "morue", "truite",
+    "pescado", "anchoa", "atun", "bacalao",
+    "pesce", "acciuga", "tonno", "salmone", "merluzzo",
+    "fisch", "sardelle", "thunfisch", "lachs", "kabeljau",
+    # Vietnamese (TODO(review))
+    "ca",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -89,5 +96,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
 )

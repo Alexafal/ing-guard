@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from allium_scanner import MenuItem, parse_menu_text, scan_menu
 from allium_scanner.checker import scan as scan_text
 from allium_scanner.ocr import OcrError, OcrUnavailableError
-from allium_scanner.languages import LANGUAGES
+from allium_scanner.languages import LANGUAGES, TESSERACT_CODES
 from allium_scanner.triggers import REGISTRY
 import allium_scanner.ocr as ocr_module
 from .config import MAX_ITEMS, MAX_TEXT_CHARS, MAX_UPLOAD_MB
@@ -53,6 +53,16 @@ def _selected_categories(raw) -> list[str]:
             "Unknown categories: " + ", ".join(unknown) +
             ". Valid categories: " + valid + "."
         )
+    return selected
+
+
+def _selected_languages(raw) -> list[str]:
+    """Validate the selected menu-language hints."""
+    selected = []
+    for code in raw or []:
+        code = (code or "").strip()
+        if code and code in LANGUAGES and code not in selected:
+            selected.append(code)
     return selected
 
 
@@ -132,7 +142,9 @@ def index(request: Request):
             "menu_text": "", "empty": True, "error": None, "results": None,
             "summary": None, "ocr": False, "max_upload_mb": MAX_UPLOAD_MB,
             "selected_categories": selected,
+            "selected_languages": [],
             "category_groups": CATEGORY_GROUPS,
+            "available_languages": sorted(LANGUAGES.items()),
         },
     )
 
@@ -143,6 +155,7 @@ def scan_form(
     menu_text: str = Form(default=""),
     ocr: str = Form(default=""),
     categories: list[str] = Form(default=[]),
+    menu_languages: list[str] = Form(default=[]),
 ):
     menu_text = menu_text or ""
     empty = not menu_text.strip()
@@ -158,6 +171,7 @@ def scan_form(
     except ValueError as exc:
         selected = ["allium"]
         error = str(exc)
+    selected_languages = _selected_languages(menu_languages)
 
     if empty:
         return templates.TemplateResponse(
@@ -167,7 +181,9 @@ def scan_form(
                 "results": None, "summary": None, "ocr": False,
                 "safety_matches": [], "max_upload_mb": MAX_UPLOAD_MB,
                 "selected_categories": selected,
+                "selected_languages": selected_languages,
                 "category_groups": CATEGORY_GROUPS,
+                "available_languages": sorted(LANGUAGES.items()),
             },
         )
 
@@ -187,6 +203,7 @@ def scan_form(
                     items,
                     source="ocr" if from_ocr else "text",
                     categories=selected,
+                    hint_languages=selected_languages,
                 )
             except ValueError as exc:
                 error = str(exc)
@@ -244,6 +261,7 @@ def scan_form(
                     safety_result = scan_text(
                         menu_text, "", source="ocr" if from_ocr else "text",
                         categories=selected,
+                        hint_languages=selected_languages,
                     )
                 except (TypeError, ValueError):
                     safety_result = None
@@ -274,13 +292,21 @@ def scan_form(
             "safety_coverage_warning": safety_coverage_warning,
             "max_upload_mb": MAX_UPLOAD_MB,
             "selected_categories": selected,
+            "selected_languages": selected_languages,
             "category_groups": CATEGORY_GROUPS,
+            "available_languages": sorted(LANGUAGES.items()),
         },
     )
 
 
 @app.post("/upload", response_class=HTMLResponse)
-def upload(request: Request, file: UploadFile = File(...), engine: str = Form(default="tesseract"), columns: str = Form(default="auto")):
+def upload(
+    request: Request,
+    file: UploadFile = File(...),
+    engine: str = Form(default="tesseract"),
+    columns: str = Form(default="auto"),
+    menu_languages: list[str] = Form(default=[]),
+):
     """Read a menu photo with OCR, then show a review page.
 
     This is a plain `def` (not `async def`) on purpose: FastAPI runs it in a
@@ -349,10 +375,19 @@ def upload(request: Request, file: UploadFile = File(...), engine: str = Form(de
         except ValueError:
             columns_value = None
 
+    selected_languages = _selected_languages(menu_languages)
+    ocr_langs = None
+    if selected_languages:
+        codes = [TESSERACT_CODES[code] for code in selected_languages if code in TESSERACT_CODES]
+        if codes:
+            ocr_langs = "+".join(codes)
+
     extract_fn = ocr_module.extract_text
 
     try:
-        ocr_result = extract_fn(bytes(data), engine=engine, columns=columns_value)
+        ocr_result = extract_fn(
+            bytes(data), engine=engine, columns=columns_value, langs=ocr_langs,
+        )
     except OcrUnavailableError as error:
         message = str(error)
         if "tesseract" in message.lower():
@@ -401,7 +436,9 @@ def upload(request: Request, file: UploadFile = File(...), engine: str = Form(de
             "mean_confidence": ocr_result.mean_confidence,
             "max_upload_mb": MAX_UPLOAD_MB,
             "selected_categories": ["allium"],
+            "selected_languages": selected_languages,
             "category_groups": CATEGORY_GROUPS,
+            "available_languages": sorted(LANGUAGES.items()),
         },
     )
 

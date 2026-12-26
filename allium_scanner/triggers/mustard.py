@@ -22,6 +22,13 @@ DIRECT = (
     "mustard oil",
     "mustard powder",
     "dijon",
+    # French / Spanish / Italian / German (TODO(review))
+    "moutarde", "graine de moutarde",
+    "mostaza", "semilla de mostaza",
+    "senape", "semi di senape",
+    "senf", "senfkorn",
+    # Vietnamese (TODO(review))
+    "hat cai", "dau cai",
 )
 
 HIDDEN = {
@@ -69,5 +76,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en',),
+    languages=('en', 'fr', 'es', 'it', 'de', 'vi'),
 )

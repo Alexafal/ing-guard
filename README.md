@@ -89,6 +89,24 @@ English (`tesseract-ocr-eng`) so Indonesian menu words are read well.
 On Windows and macOS, install the Indonesian traineddata file into the
 Tesseract `tessdata` folder (see the Tesseract docs).
 
+### OCR language packs (OCR_LANGS)
+
+OCR uses the `OCR_LANGS` env var (default `eng+ind`). Set it to a `+`
+joined list of Tesseract language codes for the menus you read, for example
+`eng+fra+spa+deu+ita`. The web upload form also has a "Menu language"
+hint that overrides this per upload. Only installed packs can be used;
+`extract_text` raises a clear error if a pack is missing.
+
+Vertical text (top-to-bottom menus) needs a vertical pack. Tesseract ships
+`*_vert` packs such as `chi_sim_vert`, `chi_tra_vert`, `jpn_vert` and
+`kor_vert`. Set `OCR_LANGS` to include them, or pass them via the hint.
+
+Installed packs on this machine can be listed with:
+
+```bash
+.venv/bin/python -c "from allium_scanner.ocr import installed_tesseract_languages; print(installed_tesseract_languages())"
+```
+
 If Tesseract is not on PATH, set `TESSERACT_CMD` in `.env` to its full
 path. In Docker, install Tesseract inside the image; it is not included
 by default.
@@ -153,6 +171,28 @@ Open `allium_scanner/triggers.py`. The rules are in the file header:
 - List the singular form. The checker adds plural handling.
 - A term must live in exactly one tier.
 - Do not list "red onion" or "garlic powder". "onion" and "garlic" find them.
+
+## Multilingual support (Slice 7)
+
+The scanner declares a set of supported languages (see
+`allium_scanner/languages.py`): English, Indonesian, French, Spanish,
+Italian, German, Chinese, Japanese, Korean, Thai, Vietnamese. Each is
+marked "reviewed" or "draft". Draft languages have not been checked by a
+native speaker.
+
+Rules:
+
+- All lexicons are scanned together. There is no language detection in
+  the matching path.
+- Normalization is script-aware and length-preserving, so match offsets
+  stay valid.
+- Text we cannot read never yields LIKELY_SAFE. If more than 30% of the
+  letters use scripts we do not cover, the result is CHECK with the
+  warning "Language not covered: ask the kitchen."
+- The coverage line on every result lists the languages checked.
+- A "Menu language" hint changes OCR and the coverage check only. It
+  does not change which ingredients are flagged.
+- No machine translation is used in the matching path.
 
 ## Run the tests
 

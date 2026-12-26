@@ -32,6 +32,13 @@ DIRECT = (
     # TODO(review): confidence for Indonesian terms.
     "telur",
     "telur dadar",
+    # French / Spanish / Italian / German (TODO(review))
+    "oeuf", "oeufs", "jaune d'oeuf", "blanc d'oeuf",
+    "huevo", "huevos", "clara de huevo", "yema",
+    "uovo", "uova", "tuorlo",
+    "ei", "eier", "eigelb", "eiweiss",
+    # Vietnamese (TODO(review))
+    "trung", "long do", "long trang",
 )
 
 HIDDEN = {
@@ -87,5 +94,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
 )

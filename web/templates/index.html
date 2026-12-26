@@ -21,6 +21,17 @@
       <p class="helper">Your choice stays in this browser only. We do not store it on the server.</p>
     </fieldset>
 
+    <fieldset class="language-fieldset">
+      <legend>Menu language (optional hint)</legend>
+      <p class="helper">Helps OCR and the coverage check. Does not change which ingredients are flagged.</p>
+      {% for code, lang in available_languages %}
+      <label class="language-option">
+        <input type="checkbox" name="menu_languages" value="{{ code }}" {% if code in selected_languages %}checked{% endif %}>
+        {{ lang.name }}
+      </label>
+      {% endfor %}
+    </fieldset>
+
     <label for="menu-text">Paste menu text</label>
     <textarea id="menu-text" name="menu_text" rows="8" placeholder="Dish name - ingredients&#10;Dish name: ingredients">{{ menu_text }}</textarea>
     <p class="helper">One dish per blank line, or one dish per line. Use "Name - description" or "Name: description". Prices are stripped.</p>
@@ -48,6 +59,16 @@
       <option value="2">2</option>
       <option value="3">3</option>
     </select>
+    <fieldset class="language-fieldset">
+      <legend>Menu language (optional hint)</legend>
+      <p class="helper">Helps OCR and the coverage check. Does not change which ingredients are flagged.</p>
+      {% for code, lang in available_languages %}
+      <label class="language-option">
+        <input type="checkbox" name="menu_languages" value="{{ code }}">
+        {{ lang.name }}
+      </label>
+      {% endfor %}
+    </fieldset>
     <label for="photo">Upload a photo of a menu</label>
     <input id="photo" name="file" type="file" accept="image/*" capture="environment" required>
     <img id="photo-preview" class="photo-preview is-hidden" alt="Selected photo preview">
