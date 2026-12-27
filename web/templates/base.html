@@ -12,6 +12,8 @@
     <nav class="account-bar" aria-label="Account">
     {% if current_user %}
       <span>Signed in as <strong>{{ current_user.email }}</strong></span>
+      <a href="/account/export">Export my data</a>
+      <a href="/account/delete">Delete account</a>
       <form method="post" action="/logout" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="link-btn">Sign out</button>

@@ -58,6 +58,7 @@ MESSAGE_INVALID_PASSWORD = (
 )
 MESSAGE_EMAIL_TAKEN = "An account with this email already exists."
 MESSAGE_INVALID_CREDENTIALS = "Wrong email or password."
+MESSAGE_WRONG_PASSWORD = "Wrong password."
 
 
 def normalize_email(email: str) -> str:
@@ -227,3 +228,51 @@ def purge_expired_sessions(db: Session, user: Optional[User] = None) -> int:
     )
     db.commit()
     return len(expired_ids)
+
+
+def export_account_data(db: Session, user_id: str) -> Optional[dict]:
+    """Return the stored account data for a user as a plain dict.
+
+    Includes only the email and the account creation time. Never includes
+    the password hash or session tokens. Returns None when the user is gone.
+    """
+    if not isinstance(user_id, str) or not user_id:
+        return None
+    user = db.get(User, user_id)
+    if user is None:
+        return None
+    return {
+        "format": "ing_guard_account_export",
+        "version": 1,
+        "exported_at": utcnow().isoformat(),
+        "account": {
+            "email": user.email,
+            "created_at": as_utc(user.created_at).isoformat(),
+        },
+    }
+
+
+def delete_account(db: Session, user_id: str, password: str) -> None:
+    """Delete a user and all their sessions, after checking the password.
+
+    Raises InvalidCredentialsError when the user does not exist or the
+    password is wrong.
+    """
+    user = db.get(User, user_id) if isinstance(user_id, str) and user_id else None
+    if user is None:
+        verify_password(
+            _dummy_hash(), password if isinstance(password, str) else ""
+        )
+        raise InvalidCredentialsError(MESSAGE_WRONG_PASSWORD)
+    if (
+        not isinstance(password, str)
+        or not password
+        or len(password) > PASSWORD_MAX_LENGTH
+        or not verify_password(user.password_hash, password)
+    ):
+        raise InvalidCredentialsError(MESSAGE_WRONG_PASSWORD)
+    # ON DELETE CASCADE removes sessions. Delete them here too so this works
+    # even when a database does not enforce foreign keys.
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    db.delete(user)
+    db.commit()

@@ -42,3 +42,11 @@ PROJECT UPDATE: Slice 9 Step D account routes. Rules:
 - Session cookie: HttpOnly, SameSite=Lax, Secure when SESSION_COOKIE_SECURE=1.
 - Account POST forms need a CSRF token (double-submit cookie, HttpOnly).
 - Never echo a password in HTML. Never log account data.
+
+PROJECT UPDATE: Slice 9 account export and deletion. Rules:
+- Export needs a signed-in session and returns JSON with email and created_at
+  only. Never include the password hash, session tokens, or token hashes.
+- Export responses carry Cache-Control: no-store and Content-Disposition.
+- Delete needs a signed-in session, a valid CSRF token, and the password.
+- Deleting an account deletes the user and all sessions (ON DELETE CASCADE),
+  clears the session cookie, and shows a confirmation page.

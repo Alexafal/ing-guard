@@ -333,3 +333,196 @@ def test_scanner_still_works_signed_out(env):
     )
     assert response.status_code == 200
     assert "Contains Onion &amp; garlic" in response.text
+
+
+# --- account export ---------------------------------------------------
+
+def test_export_requires_sign_in(env):
+    client, _ = env
+    response = client.get("/account/export", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/signin"
+
+
+def test_export_returns_only_email_and_creation_time(env):
+    client, factory = env
+    with factory() as db:
+        user = accounts.create_user(db, "one@example.com", PASSWORD)
+        token = accounts.create_session(db, user)
+        session = db.scalar(select(UserSession))
+        token_hash = session.token_hash
+        password_hash = user.password_hash
+
+    client.cookies.set(SESSION_COOKIE_NAME, token)
+    response = client.get("/account/export")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/json")
+    assert "attachment" in response.headers["content-disposition"]
+    assert response.headers["cache-control"] == "no-store"
+
+    data = response.json()
+    assert data["account"]["email"] == "one@example.com"
+    assert "created_at" in data["account"]
+    assert "exported_at" in data
+
+    body = response.text
+    assert PASSWORD not in body
+    assert "$argon2" not in body
+    assert password_hash not in body
+    assert token_hash not in body
+    assert token not in body
+
+
+def test_signed_in_bar_links_to_export_and_delete(env):
+    client, _ = env
+    assert _sign_up(client).status_code == 303
+    home = client.get("/")
+    assert 'href="/account/export"' in home.text
+    assert 'href="/account/delete"' in home.text
+
+
+# --- account deletion ------------------------------------------------
+
+def test_delete_page_requires_sign_in(env):
+    client, _ = env
+    response = client.get("/account/delete", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/signin"
+
+
+def test_delete_page_renders_password_form_for_signed_in_user(env):
+    client, _ = env
+    assert _sign_up(client).status_code == 303
+    response = client.get("/account/delete")
+    assert response.status_code == 200
+    assert 'action="/account/delete"' in response.text
+    assert 'name="password"' in response.text
+    assert "cannot be undone" in response.text
+    assert 'href="/account/export"' in response.text
+
+
+def test_delete_post_signed_out_redirects_to_sign_in(env):
+    client, factory = env
+    token = _form_token(client.get("/signin").text)
+    response = client.post(
+        "/account/delete",
+        data={"password": PASSWORD, "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/signin"
+    with factory() as db:
+        assert db.scalars(select(User)).all() == []
+
+
+def test_delete_without_csrf_is_rejected_and_keeps_account(env):
+    client, factory = env
+    assert _sign_up(client).status_code == 303
+    response = client.post(
+        "/account/delete", data={"password": PASSWORD},
+        follow_redirects=False,
+    )
+    assert response.status_code == 403
+    with factory() as db:
+        assert len(db.scalars(select(User)).all()) == 1
+        assert len(db.scalars(select(UserSession)).all()) == 1
+
+
+def test_delete_with_wrong_password_is_rejected_and_keeps_account(env):
+    client, factory = env
+    assert _sign_up(client).status_code == 303
+    token = _form_token(client.get("/account/delete").text)
+    response = client.post(
+        "/account/delete",
+        data={"password": "not the password", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 400
+    assert accounts.MESSAGE_WRONG_PASSWORD in response.text
+    assert PASSWORD not in response.text
+    assert "Signed in as" in response.text
+    with factory() as db:
+        assert len(db.scalars(select(User)).all()) == 1
+        assert len(db.scalars(select(UserSession)).all()) == 1
+
+
+def test_delete_account_removes_user_sessions_and_clears_cookie(env):
+    client, factory = env
+    assert _sign_up(client, email="gone@example.com").status_code == 303
+    with factory() as db:
+        user = db.scalar(select(User).where(User.email == "gone@example.com"))
+        user_id = user.id
+        # A second session for the same user, and another account.
+        accounts.create_session(db, user)
+        other = accounts.create_user(db, "other@example.com", PASSWORD)
+        accounts.create_session(db, other)
+
+    token = _form_token(client.get("/account/delete").text)
+    response = client.post(
+        "/account/delete",
+        data={"password": PASSWORD, "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert "Your account was deleted" in response.text
+    assert "gone@example.com" not in response.text
+    assert "Signed in as" not in response.text
+    cleared = response.headers.get("set-cookie", "")
+    assert SESSION_COOKIE_NAME in cleared
+    assert "Max-Age=0" in cleared
+
+    with factory() as db:
+        assert [u.email for u in db.scalars(select(User)).all()] == [
+            "other@example.com"
+        ]
+        sessions = db.scalars(select(UserSession)).all()
+        assert len(sessions) == 1
+        assert sessions[0].user_id != user_id
+
+    home = client.get("/")
+    assert 'href="/signin"' in home.text
+    assert "Signed in as" not in home.text
+
+
+def test_delete_post_with_stale_session_redirects_to_sign_in(env):
+    client, factory = env
+    assert _sign_up(client).status_code == 303
+    token = _form_token(client.get("/account/delete").text)
+    with factory() as db:
+        # Remove the user and sessions, as if the account was deleted elsewhere.
+        db.delete(db.scalar(select(User)))
+        db.commit()
+    response = client.post(
+        "/account/delete",
+        data={"password": PASSWORD, "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/signin"
+
+
+# --- account logic: export and delete ---------------------------------
+
+def test_export_account_data_for_missing_user_is_none(env):
+    _, factory = env
+    with factory() as db:
+        assert accounts.export_account_data(db, "missing-id") is None
+        assert accounts.export_account_data(db, "") is None
+
+
+def test_delete_account_wrong_password_then_success(env):
+    _, factory = env
+    with factory() as db:
+        user = accounts.create_user(db, "one@example.com", PASSWORD)
+        accounts.create_session(db, user)
+        user_id = user.id
+        with pytest.raises(accounts.InvalidCredentialsError):
+            accounts.delete_account(db, user_id, "not the password")
+        assert db.get(User, user_id) is not None
+
+        accounts.delete_account(db, user_id, PASSWORD)
+        assert db.get(User, user_id) is None
+        assert db.scalars(select(UserSession)).all() == []
+
+        with pytest.raises(accounts.InvalidCredentialsError):
+            accounts.delete_account(db, user_id, PASSWORD)

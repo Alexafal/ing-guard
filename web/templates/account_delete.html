@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Delete account{% endblock %}
+{% block content %}
+  <h1>Delete your account.</h1>
+  <p class="lede">Signed in as <strong>{{ current_user.email }}</strong>.</p>
+
+  {% if error %}
+  <p class="state state--error" role="alert">{{ error }}</p>
+  {% endif %}
+
+  <p>This deletes your account and signs you out on all devices. It cannot be undone.</p>
+  <p>We store only your email and a password hash. We do not store your menu text, photos, or the ingredients you avoid.</p>
+  <p class="helper">Want a copy first? <a href="/account/export">Export your account data</a>.</p>
+
+  <form method="post" action="/account/delete" class="auth-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="password">Enter your password to confirm</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+    <div class="actions">
+      <button type="submit" class="btn-danger">Delete account</button>
+    </div>
+  </form>
+
+  <p class="helper"><a href="/">Cancel</a> and go back to the scanner.</p>
+{% endblock %}

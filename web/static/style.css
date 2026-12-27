@@ -180,6 +180,13 @@ button {
   cursor: not-allowed;
 }
 
+.btn-danger {
+  background: var(--risky-text);
+  color: #FFFFFF;
+  border-color: var(--risky-text);
+}
+.btn-danger:hover { opacity: 0.9; }
+
 .link-btn {
   background: transparent;
   color: var(--text);

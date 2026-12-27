@@ -1,4 +1,4 @@
-"""Account pages and routes: sign up, sign in, sign out.
+"""Account pages and routes: sign up, sign in, sign out, export, delete.
 
 The session cookie is HttpOnly and SameSite=Lax. It is Secure when
 SESSION_COOKIE_SECURE is enabled (use that in production with HTTPS).
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from . import accounts, config
@@ -71,6 +71,10 @@ def get_current_user(
 
 def _redirect_home() -> RedirectResponse:
     return RedirectResponse("/", status_code=303)
+
+
+def _redirect_signin() -> RedirectResponse:
+    return RedirectResponse("/signin", status_code=303)
 
 
 def build_auth_router(templates) -> APIRouter:
@@ -169,6 +173,69 @@ def build_auth_router(templates) -> APIRouter:
             )
         response = _redirect_home()
         set_session_cookie(response, token)
+        return response
+
+    @router.get("/account/export")
+    def export_account(
+        current_user: Optional[CurrentUser] = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ):
+        if current_user is None:
+            return _redirect_signin()
+        data = accounts.export_account_data(db, current_user.id)
+        if data is None:
+            return _redirect_signin()
+        return JSONResponse(
+            content=data,
+            headers={
+                "Content-Disposition": 'attachment; filename="ing-guard-account.json"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @router.get("/account/delete", response_class=HTMLResponse)
+    def delete_account_form(
+        request: Request,
+        current_user: Optional[CurrentUser] = Depends(get_current_user),
+    ):
+        if current_user is None:
+            return _redirect_signin()
+        return templates.TemplateResponse(
+            request, "account_delete.html",
+            {"error": None, "current_user": current_user},
+        )
+
+    @router.post("/account/delete", response_class=HTMLResponse)
+    def delete_account_submit(
+        request: Request,
+        password: str = Form(default=""),
+        csrf_token: str = Form(default=""),
+        current_user: Optional[CurrentUser] = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ):
+        if current_user is None:
+            return _redirect_signin()
+        if not verify_csrf(request, csrf_token):
+            return templates.TemplateResponse(
+                request, "account_delete.html",
+                {"error": MESSAGE_CSRF_FAILED, "current_user": current_user},
+                status_code=403,
+            )
+        try:
+            accounts.delete_account(db, current_user.id, password)
+        except InvalidCredentialsError:
+            return templates.TemplateResponse(
+                request, "account_delete.html",
+                {
+                    "error": accounts.MESSAGE_WRONG_PASSWORD,
+                    "current_user": current_user,
+                },
+                status_code=400,
+            )
+        response = templates.TemplateResponse(
+            request, "account_deleted.html", {"current_user": None},
+        )
+        clear_session_cookie(response)
         return response
 
     @router.post("/logout")
