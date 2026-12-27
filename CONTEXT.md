@@ -32,3 +32,7 @@ PROJECT UPDATE: Slice 9 accounts (self-hosted minimal sign-in). Rules:
 - No outside sign-in provider. Account export and deletion are required.
 - Delete a user deletes their sessions (ON DELETE CASCADE).
 - Database URL comes from DATABASE_URL; default local file data/app.sqlite.
+- Password length 10-128 characters. No complexity rules.
+- SQLite drops timezone info. Treat naive datetimes as UTC (as_utc) before
+  comparing session expiry.
+- Sign-in gives the same error for unknown email and wrong password.

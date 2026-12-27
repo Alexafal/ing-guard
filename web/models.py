@@ -19,6 +19,17 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def as_utc(value: datetime) -> datetime:
+    """Return a timezone-aware UTC datetime.
+
+    SQLite drops timezone information, so stored datetimes come back naive
+    (no tzinfo). Treat naive values as UTC so expiry checks compare correctly.
+    """
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 class User(Base):
     __tablename__ = "users"
 

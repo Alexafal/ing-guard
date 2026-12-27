@@ -61,3 +61,6 @@ COLUMN_GAP_RATIO = _float("COLUMN_GAP_RATIO", 0.02)
 # The file is gitignored (*.sqlite).
 _DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "app.sqlite"
 DATABASE_URL = os.environ.get("DATABASE_URL") or "sqlite:///" + str(_DEFAULT_DB_PATH)
+
+# Session lifetime in days (Slice 9).
+SESSION_TTL_DAYS = _int("SESSION_TTL_DAYS", 30)
