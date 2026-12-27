@@ -23,3 +23,12 @@ PROJECT UPDATE: Slice 8 local personalisation. Rules:
 - Custom terms are add-only DIRECT-tier flags; never suppress built-in triggers.
 - No regex compilation of user input (ReDoS-safe, escaped).
 - Server receives profile settings per request, validates, stores nothing.
+
+PROJECT UPDATE: Slice 9 accounts (self-hosted minimal sign-in). Rules:
+- Accounts are health data. Collect only email + password hash.
+- Passwords use Argon2 (argon2-cffi). Never store or log plain passwords.
+- Sessions are random opaque tokens. Store only a SHA-256 hash in the DB.
+- Session cookies are HttpOnly and SameSite=Lax; Secure in production.
+- No outside sign-in provider. Account export and deletion are required.
+- Delete a user deletes their sessions (ON DELETE CASCADE).
+- Database URL comes from DATABASE_URL; default local file data/app.sqlite.

@@ -56,3 +56,8 @@ MAX_IMAGE_PIXELS = _int("MAX_IMAGE_PIXELS", 25_000_000)
 
 OCR_PSM = _int("OCR_PSM", 4)
 COLUMN_GAP_RATIO = _float("COLUMN_GAP_RATIO", 0.02)
+
+# Accounts database (Slice 9). Default is a local SQLite file in data/.
+# The file is gitignored (*.sqlite).
+_DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "app.sqlite"
+DATABASE_URL = os.environ.get("DATABASE_URL") or "sqlite:///" + str(_DEFAULT_DB_PATH)
