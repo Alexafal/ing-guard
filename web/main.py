@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Optional
 
 import io
 
 from PIL import Image
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -23,13 +24,33 @@ from allium_scanner.ocr import OcrError, OcrUnavailableError
 from allium_scanner.languages import LANGUAGES, TESSERACT_CODES
 from allium_scanner.triggers import REGISTRY
 import allium_scanner.ocr as ocr_module
+from .auth_routes import (
+    CurrentUser,
+    build_auth_router,
+    get_current_user,
+)
 from .config import MAX_ITEMS, MAX_TEXT_CHARS, MAX_UPLOAD_MB
+from .csrf import csrf_cookie_middleware
 
 app = FastAPI(title="Allium scanner")
+app.middleware("http")(csrf_cookie_middleware)
 
 _BASE_DIR = Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=str(_BASE_DIR / "templates"))
+
+
+class _Templates(Jinja2Templates):
+    """Add the CSRF token from middleware to every template context."""
+
+    def TemplateResponse(self, request, name, context=None, *args, **kwargs):
+        ctx = dict(context or {})
+        ctx.setdefault("csrf_token", getattr(request.state, "csrf_token", ""))
+        ctx.setdefault("current_user", None)
+        return super().TemplateResponse(request, name, ctx, *args, **kwargs)
+
+
+templates = _Templates(directory=str(_BASE_DIR / "templates"))
 app.mount("/static", StaticFiles(directory=str(_BASE_DIR / "static")), name="static")
+app.include_router(build_auth_router(templates))
 
 VERDICT_KEY = {"RISKY": "risky", "CHECK": "check", "LIKELY_SAFE": "safe"}
 TIER_LABEL = {"DIRECT": "Direct", "HIDDEN": "Often hidden", "CONTEXT": "Depends on recipe"}
@@ -136,7 +157,10 @@ CATEGORY_GROUPS = [
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request):
+def index(
+    request: Request,
+    current_user: Optional[CurrentUser] = Depends(get_current_user),
+):
     selected = ["allium"]
     return templates.TemplateResponse(
         request, "index.html",
@@ -147,6 +171,7 @@ def index(request: Request):
             "selected_languages": [],
             "category_groups": CATEGORY_GROUPS,
             "available_languages": sorted(LANGUAGES.items()),
+            "current_user": current_user,
         },
     )
 
@@ -159,6 +184,7 @@ def scan_form(
     categories: list[str] = Form(default=[]),
     menu_languages: list[str] = Form(default=[]),
     custom_terms: str = Form(default=""),
+    current_user: Optional[CurrentUser] = Depends(get_current_user),
 ):
     menu_text = menu_text or ""
     empty = not menu_text.strip()
@@ -200,6 +226,7 @@ def scan_form(
                 "selected_languages": selected_languages,
                 "category_groups": CATEGORY_GROUPS,
                 "available_languages": sorted(LANGUAGES.items()),
+                "current_user": current_user,
             },
         )
 
@@ -321,6 +348,7 @@ def scan_form(
             "selected_languages": selected_languages,
             "category_groups": CATEGORY_GROUPS,
             "available_languages": sorted(LANGUAGES.items()),
+            "current_user": current_user,
         },
     )
 
@@ -332,6 +360,7 @@ def upload(
     engine: str = Form(default="tesseract"),
     columns: str = Form(default="auto"),
     menu_languages: list[str] = Form(default=[]),
+    current_user: Optional[CurrentUser] = Depends(get_current_user),
 ):
     """Read a menu photo with OCR, then show a review page.
 
@@ -465,6 +494,7 @@ def upload(
             "selected_languages": selected_languages,
             "category_groups": CATEGORY_GROUPS,
             "available_languages": sorted(LANGUAGES.items()),
+            "current_user": current_user,
         },
     )
 

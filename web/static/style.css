@@ -409,3 +409,40 @@ select {
   border-radius: var(--radius);
   background: var(--surface);
 }
+
+/* ---------- Accounts ---------- */
+.account-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  margin-bottom: var(--space-3);
+}
+.account-bar a { color: var(--text); }
+.inline-form { display: inline; margin: 0; }
+
+.auth-form input[type="email"],
+.auth-form input[type="password"] {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  color: var(--text);
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-2);
+}
+.auth-form input[type="email"]:focus,
+.auth-form input[type="password"]:focus {
+  border-color: var(--text);
+  outline: none;
+}
+.auth-form input[type="email"]:focus-visible,
+.auth-form input[type="password"]:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 0;
+}

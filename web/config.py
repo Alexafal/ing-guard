@@ -38,6 +38,13 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
 # Defaults are safe for local use. Override in .env for production.
 MAX_ITEMS = _int("MAX_ITEMS", 200)
 MAX_TEXT_CHARS = _int("MAX_TEXT_CHARS", 20000)
@@ -64,3 +71,6 @@ DATABASE_URL = os.environ.get("DATABASE_URL") or "sqlite:///" + str(_DEFAULT_DB_
 
 # Session lifetime in days (Slice 9).
 SESSION_TTL_DAYS = _int("SESSION_TTL_DAYS", 30)
+
+# Mark cookies Secure (HTTPS only) in production. Off by default for local use.
+SESSION_COOKIE_SECURE = _bool("SESSION_COOKIE_SECURE", False)

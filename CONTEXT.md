@@ -36,3 +36,9 @@ PROJECT UPDATE: Slice 9 accounts (self-hosted minimal sign-in). Rules:
 - SQLite drops timezone info. Treat naive datetimes as UTC (as_utc) before
   comparing session expiry.
 - Sign-in gives the same error for unknown email and wrong password.
+
+PROJECT UPDATE: Slice 9 Step D account routes. Rules:
+- Scanner works without an account. Account pages are /signup and /signin.
+- Session cookie: HttpOnly, SameSite=Lax, Secure when SESSION_COOKIE_SECURE=1.
+- Account POST forms need a CSRF token (double-submit cookie, HttpOnly).
+- Never echo a password in HTML. Never log account data.
