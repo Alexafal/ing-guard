@@ -1,24 +1,181 @@
 {% extends "base.html" %}
-{% block title %}Check a menu for hidden onion and garlic{% endblock %}
+{% block title %}{% if results %}Scan results - Check a menu for ingredients you avoid{% else %}Check a menu for ingredients you avoid{% endif %}{% endblock %}
 {% block content %}
+  {% if results %}
+  <h1 class="visually-hidden">Scan results</h1>
+  {% else %}
   <h1>Check a menu for ingredients you avoid.</h1>
-  <p class="lede">Paste a menu. We flag dishes that contain, or may contain, the ingredients you choose below.</p>
+  <p class="lede">Take a photo of a menu, or paste the text. We flag dishes that contain, or may contain, the ingredients you choose below.</p>
+  {% endif %}
+
+  {% if results %}
+  <section class="results" id="results" aria-labelledby="results-summary">
+    {% if ocr %}
+    <p class="banner ocr-banner" role="status">Text was read from a photo. Compare it with the menu before trusting any result.</p>
+    {% endif %}
+    <div class="results-head">
+      <h2 class="summary" id="results-summary">{{ summary }}</h2>
+      <a class="link-btn" href="#scan-another">Scan another menu</a>
+    </div>
+
+    <div class="checking-for">
+      <p><strong>Checking for:</strong> {{ checking_for.categories }}. Profile: <span id="checking-for-profile">saved in this browser</span>.</p>
+      {% if checking_for.custom_terms %}
+      <p><strong>Custom terms:</strong> {{ checking_for.custom_terms|join(", ") }}.</p>
+      {% endif %}
+      <p class="coverage-line">{{ checking_for.coverage_line }}</p>
+    </div>
+
+    <p class="disclaimer">We flag ingredients named in the text. We cannot detect cross-contact or confirm what the kitchen does. Always confirm with the restaurant.</p>
+
+    {% if safety_matches %}
+    <section class="safety-net" aria-label="More triggers found in the text">
+      <h3>More triggers found in the text</h3>
+      {% if safety_coverage_warning %}
+      <p class="state state--warning">{{ safety_coverage_warning }}</p>
+      {% endif %}
+      <ul class="matches">
+        {% for m in safety_matches %}
+        <li><strong>{{ m.term }}</strong> <span class="category-label">{{ m.category_label }}</span> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
+        {% endfor %}
+      </ul>
+      <p class="helper">These are not tied to a dish above. Grouping can be wrong, so check them against the menu.</p>
+    </section>
+    {% endif %}
+
+    <div class="filter-bar">
+      <div class="filters" role="group" aria-label="Filter results">
+        <button type="button" class="filter is-active" data-filter="all" aria-pressed="true">All <span class="filter-count">({{ results|length }})</span></button>
+        <button type="button" class="filter" data-filter="risky" aria-pressed="false">Contains <span class="filter-count">({{ counts.risky }})</span></button>
+        <button type="button" class="filter" data-filter="check" aria-pressed="false">Check <span class="filter-count">({{ counts.check }})</span></button>
+        <button type="button" class="filter" data-filter="safe" aria-pressed="false">No known triggers <span class="filter-count">({{ counts.safe }})</span></button>
+      </div>
+      <p class="visually-hidden" id="filter-status" role="status" aria-live="polite"></p>
+    </div>
+
+    <p class="state is-hidden" id="filter-empty">No dishes match this filter.</p>
+
+    <ul class="dish-list" id="dish-list">
+      {% for dish in results %}
+      <li class="dish" data-verdict="{{ dish.verdict }}">
+        <div class="dish-head">
+          <h3 class="dish-name">{{ dish.name }}</h3>
+          <span class="verdict-badge verdict-badge--{{ dish.marker }}">
+            <span class="marker marker--{{ dish.marker }}" aria-hidden="true"></span>
+            {{ dish.verdict_label }}
+          </span>
+        </div>
+        <p class="dish-text">{{ dish.text_html }}</p>
+        {% if dish.matches %}
+        <ul class="matches">
+          {% for m in dish.matches %}
+          <li><strong>{{ m.term }}</strong> <span class="category-label">{{ m.category_label }}</span> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="matches-empty">No matches.</p>
+        {% endif %}
+        {% if dish.coverage_warning %}
+        <p class="coverage-line">{{ dish.coverage_line }}</p>
+        <p class="state state--warning">{{ dish.coverage_warning }}</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if results %}
+  <section id="scan-another" class="scan-another" aria-labelledby="scan-another-title">
+    <h2 id="scan-another-title" class="section-title">Scan another menu</h2>
+  {% endif %}
+
+  {% if not results %}
+  <section class="first-run is-hidden" id="first-run" aria-labelledby="first-run-title">
+    <h2 class="section-title" id="first-run-title">What do you avoid?</h2>
+    <p class="helper">Choose the ingredients you avoid. This stays in this browser. You can change it later.</p>
+    <div class="first-run-grid">
+      {% for group in category_groups %}
+      {% for item in group["items"] %}
+      <label class="category-option">
+        <input type="checkbox" name="first_run_categories" value="{{ item.key }}" {% if item.key in selected_categories %}checked{% endif %}>
+        {{ item.label }}
+      </label>
+      {% endfor %}
+      {% endfor %}
+    </div>
+    <p class="state state--error is-hidden" id="first-run-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="btn-primary" id="first-run-save">Save and continue</button>
+      <button type="button" class="link-btn" id="first-run-skip">Skip</button>
+    </div>
+  </section>
+  {% endif %}
 
   <section class="profile-bar" aria-label="Profiles">
     <label for="profile-select">Profile</label>
     <select id="profile-select"></select>
-    <button type="button" id="profile-new" class="link-btn">New</button>
-    <button type="button" id="profile-rename" class="link-btn">Rename</button>
-    <button type="button" id="profile-delete" class="link-btn">Delete</button>
-    <button type="button" id="profile-export" class="link-btn">Export</button>
-    <button type="button" id="profile-import-btn" class="link-btn">Import</button>
-    <input type="file" id="profile-import" accept="application/json" class="is-hidden">
+    <button type="button" class="dropdown-toggle" id="profile-manage-toggle" aria-expanded="false" aria-controls="profile-manage-panel">Manage</button>
+    <div class="dropdown-panel is-hidden" id="profile-manage-panel">
+      <div class="profile-actions">
+        <button type="button" id="profile-new" class="link-btn">New profile</button>
+        <button type="button" id="profile-rename" class="link-btn">Rename profile</button>
+        <button type="button" id="profile-delete" class="link-btn">Delete profile</button>
+        <button type="button" id="profile-export" class="link-btn">Export profile</button>
+        <button type="button" id="profile-import-btn" class="link-btn">Import profile</button>
+        <input type="file" id="profile-import" accept="application/json" class="is-hidden">
+      </div>
+    </div>
   </section>
   <p class="state state--error is-hidden" id="profile-error" role="alert"></p>
 
-  <form method="post" action="/" class="scan-form" id="scan-form" novalidate>
+  <form method="post" action="/upload" enctype="multipart/form-data" class="upload-form" id="upload-form" aria-label="Read a menu from a photo" novalidate>
+    <label for="photo">Take or choose a photo</label>
+    <input id="photo" name="file" type="file" accept="image/*" required>
+    <p class="helper">Take a new photo or choose an existing one. JPEG, PNG, or WebP, up to {{ max_upload_mb }} MB. Large photos are resized on this device first to read faster. The photo stays in memory and is not stored.</p>
+    <img id="photo-preview" class="photo-preview is-hidden" alt="Selected photo preview">
+    <div class="actions">
+      <button type="submit" class="btn-primary" id="upload-btn">Read menu from photo</button>
+    </div>
+    <p class="state state--loading live-status" id="upload-loading" role="status" aria-live="polite"></p>
+    <div class="scan-options">
+      <button type="button" class="dropdown-toggle" id="upload-options-toggle" aria-expanded="false" aria-controls="upload-options-panel">Scan options</button>
+      <div class="dropdown-panel is-hidden" id="upload-options-panel">
+        <label for="engine">Scan method</label>
+        <select id="engine" name="engine">
+          <option value="tesseract">Tesseract (local)</option>
+          <option value="rapidocr">RapidOCR (local, better)</option>
+          <option value="gemini">Gemini (cloud, best)</option>
+        </select>
+        <label for="columns">Number of columns</label>
+        <select id="columns" name="columns">
+          <option value="auto">Auto</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+        </select>
+        <p class="category-group-label">Menu language (optional hint)</p>
+        <p class="helper">Helps OCR and the coverage check. Does not change which ingredients are flagged.</p>
+        {% for code, lang in available_languages %}
+        <label class="language-option">
+          <input type="checkbox" name="menu_languages" value="{{ code }}">
+          {{ lang.name }}
+        </label>
+        {% endfor %}
+        <p class="helper">Scan method and columns change how the photo is read. The defaults work for most menus.</p>
+      </div>
+    </div>
+  </form>
+
+  <div class="divider" role="separator"><span>or</span></div>
+
+  <form method="post" action="/" class="scan-form" id="scan-form" aria-label="Scan pasted menu text" novalidate>
+    {% if error %}
+    <p class="state state--error" id="error" role="alert">{{ error }}</p>
+    {% endif %}
     <fieldset class="category-fieldset">
       <legend>What do you avoid?</legend>
+      <p class="category-summary" id="form-checking-for">Checking for: {{ selected_category_names|join(", ") }}.</p>
       <button type="button" class="dropdown-toggle" id="categories-toggle" aria-expanded="false" aria-controls="categories-panel">Choose categories</button>
       <div class="dropdown-panel is-hidden" id="categories-panel">
       {% for group in category_groups %}
@@ -57,117 +214,47 @@
     <label for="menu-text">Paste menu text</label>
     <textarea id="menu-text" name="menu_text" rows="8" placeholder="Dish name - ingredients&#10;Dish name: ingredients">{{ menu_text }}</textarea>
     <p class="helper">One dish per blank line, or one dish per line. Use "Name - description" or "Name: description". Prices are stripped.</p>
+    {% if empty %}
+    <p class="state state--empty" id="empty" role="status">Paste a menu to scan it.</p>
+    {% endif %}
     <div class="actions">
       <button type="submit" class="btn-primary" id="scan-btn">Scan menu</button>
       <button type="button" class="link-btn" id="try-example">Try an example</button>
     </div>
+    <p class="state state--loading live-status" id="loading" role="status" aria-live="polite"></p>
   </form>
 
-  <p class="state state--loading is-hidden" id="loading">Scanning...</p>
-
-  <div class="divider" role="separator"><span>or</span></div>
-
-  <form method="post" action="/upload" enctype="multipart/form-data" class="upload-form" id="upload-form" novalidate>
-    <label for="engine">Scan method</label>
-    <select id="engine" name="engine">
-      <option value="tesseract">Tesseract (local)</option>
-      <option value="rapidocr">RapidOCR (local, better)</option>
-      <option value="gemini">Gemini (cloud, best)</option>
-    </select>
-    <label for="columns">Number of columns</label>
-    <select id="columns" name="columns">
-      <option value="auto">Auto</option>
-      <option value="1">1</option>
-      <option value="2">2</option>
-      <option value="3">3</option>
-    </select>
-    <fieldset class="language-fieldset">
-      <legend>Menu language (optional hint)</legend>
-      <button type="button" class="dropdown-toggle" id="upload-languages-toggle" aria-expanded="false" aria-controls="upload-languages-panel">Choose languages</button>
-      <div class="dropdown-panel is-hidden" id="upload-languages-panel">
-      <p class="helper">Helps OCR and the coverage check. Does not change which ingredients are flagged.</p>
-      {% for code, lang in available_languages %}
-      <label class="language-option">
-        <input type="checkbox" name="menu_languages" value="{{ code }}">
-        {{ lang.name }}
-      </label>
-      {% endfor %}
-      </div>
-    </fieldset>
-    <label for="photo">Upload a photo of a menu</label>
-    <input id="photo" name="file" type="file" accept="image/*" capture="environment" required>
-    <img id="photo-preview" class="photo-preview is-hidden" alt="Selected photo preview">
+  <dialog id="upload-dialog" class="dialog" aria-labelledby="upload-dialog-title" aria-describedby="upload-dialog-message">
+    <h2 id="upload-dialog-title">Could not read the photo</h2>
+    <p id="upload-dialog-message"></p>
     <div class="actions">
-      <button type="submit" class="btn-primary" id="upload-btn">Read menu from photo</button>
+      <button type="button" class="btn-primary" id="upload-dialog-close" autofocus>OK</button>
     </div>
-    <p class="helper">JPEG, PNG, or WebP. Up to {{ max_upload_mb }} MB. The photo stays in memory and is not stored.</p>
-  </form>
-  <p class="state state--loading is-hidden" id="upload-loading">Reading menu... this can take up to 30 seconds.</p>
+  </dialog>
 
-  {% if error %}
-  <p class="state state--error" id="error">{{ error }}</p>
-  {% endif %}
+  <dialog id="profile-name-dialog" class="dialog" aria-labelledby="profile-name-dialog-title">
+    <h2 id="profile-name-dialog-title">New profile</h2>
+    <form id="profile-name-form" novalidate>
+      <label for="profile-name-input" id="profile-name-label">Profile name</label>
+      <input type="text" id="profile-name-input" name="profile_name" maxlength="40" autocomplete="off">
+      <p class="state state--error is-hidden" id="profile-name-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="link-btn" id="profile-name-cancel">Cancel</button>
+        <button type="submit" class="btn-primary" id="profile-name-save">Save</button>
+      </div>
+    </form>
+  </dialog>
 
-  {% if empty %}
-  <p class="state state--empty" id="empty">Paste a menu above to scan it.</p>
-  {% endif %}
+  <dialog id="profile-delete-dialog" class="dialog" aria-labelledby="profile-delete-title" aria-describedby="profile-delete-message">
+    <h2 id="profile-delete-title">Delete profile</h2>
+    <p id="profile-delete-message"></p>
+    <div class="actions">
+      <button type="button" class="link-btn" id="profile-delete-cancel">Cancel</button>
+      <button type="button" class="btn-danger" id="profile-delete-confirm">Delete profile</button>
+    </div>
+  </dialog>
 
   {% if results %}
-  <section class="results" aria-live="polite" aria-label="Scan results">
-    {% if ocr %}
-    <p class="ocr-banner" role="status">Read from a photo. Compare with the menu.</p>
-    {% endif %}
-    <p class="summary">{{ summary }}</p>
-
-    {% if safety_matches %}
-    <section class="safety-net" aria-live="polite" aria-label="Triggers found anywhere in the text">
-      <h2>Triggers found anywhere in the text</h2>
-      {% if safety_coverage_warning %}
-      <p class="state state--warning">{{ safety_coverage_warning }}</p>
-      {% endif %}
-      <ul class="matches">
-        {% for m in safety_matches %}
-        <li><strong>{{ m.term }}</strong> <span class="category-label">{{ m.category_label }}</span> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
-        {% endfor %}
-      </ul>
-      <p class="helper">Grouping can be wrong. Check these triggers against the menu.</p>
-    </section>
-    {% endif %}
-
-    <div class="filters" role="group" aria-label="Filter results">
-      <button type="button" class="filter is-active" data-filter="all">All</button>
-      <button type="button" class="filter" data-filter="risky">Contains</button>
-      <button type="button" class="filter" data-filter="check">Check</button>
-      <button type="button" class="filter" data-filter="safe">No known triggers</button>
-    </div>
-
-    <ul class="dish-list" id="dish-list">
-      {% for dish in results %}
-      <li class="dish" data-verdict="{{ dish.verdict }}">
-        <div class="dish-head">
-          <span class="marker marker--{{ dish.marker }}" aria-hidden="true"></span>
-          <h2 class="dish-name">{{ dish.name }}</h2>
-          <span class="verdict-label verdict-label--{{ dish.marker }}">{{ dish.verdict_label }}</span>
-        </div>
-        <p class="dish-text">{{ dish.text_html }}</p>
-        {% if dish.matches %}
-        <ul class="matches">
-          {% for m in dish.matches %}
-          <li><strong>{{ m.term }}</strong> <span class="category-label">{{ m.category_label }}</span> <span class="tier">{{ m.tier }}</span> &mdash; {{ m.reason }}{% if m.negated %} (claimed, not proof){% endif %}</li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <p class="matches-empty">No matches.</p>
-        {% endif %}
-        <p class="coverage-line">{{ dish.coverage_line }}</p>
-        {% if dish.coverage_warning %}
-        <p class="state state--warning">{{ dish.coverage_warning }}</p>
-        {% endif %}
-      </li>
-      {% endfor %}
-    </ul>
-
-    <p class="disclaimer">We flag ingredients named in the text. We cannot detect cross-contact or confirm what the kitchen does. Always confirm with the restaurant.</p>
   </section>
   {% endif %}
 {% endblock %}
@@ -175,7 +262,8 @@
 {% block scripts %}
 <script>
   (function () {
-    document.querySelectorAll('.dropdown-toggle').forEach(function (btn) {
+    var toggles = document.querySelectorAll('.dropdown-toggle');
+    toggles.forEach(function (btn) {
       btn.addEventListener('click', function () {
         var panel = document.getElementById(btn.getAttribute('aria-controls'));
         if (!panel) return;
@@ -183,22 +271,48 @@
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
     });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' && event.key !== 'Esc') return;
+      if (document.querySelector('dialog[open]')) return;
+      var active = document.activeElement;
+      toggles.forEach(function (btn) {
+        var panel = document.getElementById(btn.getAttribute('aria-controls'));
+        if (!panel || panel.classList.contains('is-hidden')) return;
+        panel.classList.add('is-hidden');
+        btn.setAttribute('aria-expanded', 'false');
+        if (panel.contains(active) || active === btn) btn.focus();
+      });
+    });
   })();
 
   (function () {
     var buttons = document.querySelectorAll('.filter');
     var dishes = document.querySelectorAll('#dish-list .dish');
-    buttons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var f = btn.getAttribute('data-filter');
-        buttons.forEach(function (b) { b.classList.remove('is-active'); });
-        btn.classList.add('is-active');
-        dishes.forEach(function (d) {
-          var v = d.getAttribute('data-verdict');
-          var show = (f === 'all') || (f === v);
-          d.classList.toggle('is-hidden', !show);
-        });
+    var status = document.getElementById('filter-status');
+    var empty = document.getElementById('filter-empty');
+    if (!buttons.length || !dishes.length) return;
+    function applyFilter(btn) {
+      var f = btn.getAttribute('data-filter');
+      var shown = 0;
+      buttons.forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      dishes.forEach(function (d) {
+        var show = (f === 'all') || (d.getAttribute('data-verdict') === f);
+        d.classList.toggle('is-hidden', !show);
+        if (show) shown += 1;
+      });
+      if (empty) empty.classList.toggle('is-hidden', shown !== 0);
+      if (status) {
+        status.textContent = shown === dishes.length
+          ? 'Showing all ' + dishes.length + ' dishes.'
+          : 'Showing ' + shown + ' of ' + dishes.length + ' dishes.';
+      }
+    }
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () { applyFilter(btn); });
     });
   })();
 
@@ -219,38 +333,159 @@
     form.addEventListener('submit', function () {
       btn.disabled = true;
       btn.textContent = 'Scanning...';
-      if (loading) loading.classList.remove('is-hidden');
+      if (loading) loading.textContent = 'Checking each dish. This takes a moment.';
     });
   })();
 
   (function () {
     var input = document.getElementById('photo');
     var preview = document.getElementById('photo-preview');
-    if (!input || !preview) return;
-    input.addEventListener('change', function () {
-      if (input.files && input.files[0]) {
-        preview.src = URL.createObjectURL(input.files[0]);
-        preview.classList.remove('is-hidden');
-      } else {
-        preview.classList.add('is-hidden');
-      }
-    });
-  })();
-
-  (function () {
     var form = document.getElementById('upload-form');
     var btn = document.getElementById('upload-btn');
     var loading = document.getElementById('upload-loading');
-    if (!form || !btn) return;
-    form.addEventListener('submit', function () {
-      btn.disabled = true;
-      btn.textContent = 'Reading...';
-      if (loading) loading.classList.remove('is-hidden');
+    if (!input || !form || !btn) return;
+
+    var MAX_SIDE = 2400;
+    var JPEG_QUALITY = 0.88;
+    var compressedPromise = null;
+
+    var dialog = document.getElementById('upload-dialog');
+    var dialogTitle = document.getElementById('upload-dialog-title');
+    var dialogMessage = document.getElementById('upload-dialog-message');
+    var dialogClose = document.getElementById('upload-dialog-close');
+
+    function showUploadError(message, title) {
+      if (dialog && dialog.showModal) {
+        if (dialogTitle) dialogTitle.textContent = title || 'Could not read the photo';
+        if (dialogMessage) dialogMessage.textContent = message;
+        dialog.showModal();
+      } else {
+        window.alert(message);
+      }
+    }
+
+    if (dialog && dialogClose) {
+      dialogClose.addEventListener('click', function () { dialog.close(); });
+      dialog.addEventListener('close', function () { btn.focus(); });
+    }
+
+    function resizePhoto(file) {
+      return new Promise(function (resolve) {
+        if (!window.URL || !window.Image) { resolve(file); return; }
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth;
+            var h = img.naturalHeight;
+            if (!w || !h) { URL.revokeObjectURL(url); resolve(file); return; }
+            var scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+            if (scale === 1 && file.size <= 2 * 1024 * 1024) {
+              URL.revokeObjectURL(url);
+              resolve(file);
+              return;
+            }
+            var cw = Math.max(1, Math.round(w * scale));
+            var ch = Math.max(1, Math.round(h * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            canvas.toBlob(function (blob) {
+              URL.revokeObjectURL(url);
+              if (!blob) { resolve(file); return; }
+              if (scale === 1 && blob.size >= file.size) { resolve(file); return; }
+              resolve(new File([blob], 'menu.jpg', { type: 'image/jpeg' }));
+            }, 'image/jpeg', JPEG_QUALITY);
+          } catch (e) {
+            URL.revokeObjectURL(url);
+            resolve(file);
+          }
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        };
+        img.src = url;
+      });
+    }
+
+    input.addEventListener('change', function () {
+      compressedPromise = null;
+      if (preview) {
+        if (input.files && input.files[0]) {
+          preview.src = URL.createObjectURL(input.files[0]);
+          preview.classList.remove('is-hidden');
+          compressedPromise = resizePhoto(input.files[0]);
+        } else {
+          preview.classList.add('is-hidden');
+        }
+      }
+    });
+
+    function setBusy(busy) {
+      btn.disabled = busy;
+      btn.textContent = busy ? 'Reading the photo...' : 'Read menu from photo';
+      if (loading) {
+        loading.textContent = busy
+          ? 'Reading the photo. This can take up to 30 seconds. Keep this page open.'
+          : '';
+      }
+    }
+
+    if (!window.fetch || !window.FormData) return; // Plain form POST fallback.
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (!input.files || !input.files[0]) {
+        showUploadError('Choose a photo first.', 'No photo chosen');
+        return;
+      }
+      setBusy(true);
+      var photoPromise = compressedPromise || resizePhoto(input.files[0]);
+      photoPromise.then(function (file) {
+        var data = new FormData(form);
+        data.set('file', file, file.name || 'menu.jpg');
+        return fetch('/upload', {
+          method: 'POST',
+          body: data,
+          credentials: 'same-origin',
+        });
+      }).then(function (response) {
+        if (response.ok) {
+          return response.text().then(function (html) {
+            document.open();
+            document.write(html);
+            document.close();
+          });
+        }
+        return response.text().then(function (body) {
+          var message = 'Could not read this photo. Try again with a clearer photo.';
+          var title = 'Could not read the photo';
+          try {
+            var parsed = JSON.parse(body);
+            if (parsed && typeof parsed.detail === 'string') message = parsed.detail;
+          } catch (e) {}
+          if (response.status === 503 && message.toLowerCase().indexOf('busy') !== -1) {
+            title = 'Gemini is busy';
+          }
+          setBusy(false);
+          showUploadError(message, title);
+        });
+      }).catch(function () {
+        setBusy(false);
+        showUploadError(
+          'Could not reach the server. Check your connection and try again.'
+        );
+      });
     });
   })();
 
   (function () {
-    var STORAGE_KEY = 'ing_guard_profiles_v1';
+    var STORAGE_KEY = {{ profile_storage_key|tojson }};
     var MAX_TERMS = 30;
     var MAX_TERM_LEN = 40;
     var MAX_NAME_LEN = 40;
@@ -367,6 +602,9 @@
         if (id === state.activeProfileId) opt.selected = true;
         sel.appendChild(opt);
       });
+      var checking = document.getElementById('checking-for-profile');
+      var active = state.profiles[state.activeProfileId];
+      if (checking && active) checking.textContent = active.name;
     }
 
     function applyProfileToForm(p) {
@@ -382,6 +620,7 @@
       // custom terms
       var ta = document.getElementById('custom-terms');
       if (ta) ta.value = (p.customTerms || []).join('\n');
+      if (window.ingUpdateCategorySummary) window.ingUpdateCategorySummary();
     }
 
     function collectFormIntoProfile(p) {
@@ -398,42 +637,132 @@
       return p;
     }
 
-    function newProfile() {
-      var name = window.prompt('Profile name');
-      if (!name) return;
-      name = name.trim().slice(0, MAX_NAME_LEN);
-      if (!name) return;
-      var p = defaultProfile();
-      p.name = name;
-      state.profiles[p.id] = p;
-      state.activeProfileId = p.id;
+    window.ingSaveProfileFromForm = function () {
+      collectFormIntoProfile(activeProfile());
       saveState(state);
-      renderProfileSelect();
-      applyProfileToForm(p);
+    };
+
+    // Dialogs for profile names and delete confirmation.
+    var nameDialog = document.getElementById('profile-name-dialog');
+    var nameForm = document.getElementById('profile-name-form');
+    var nameTitle = document.getElementById('profile-name-dialog-title');
+    var nameLabel = document.getElementById('profile-name-label');
+    var nameInput = document.getElementById('profile-name-input');
+    var nameError = document.getElementById('profile-name-error');
+    var nameSave = document.getElementById('profile-name-save');
+    var nameCancel = document.getElementById('profile-name-cancel');
+    var deleteDialog = document.getElementById('profile-delete-dialog');
+    var deleteMessage = document.getElementById('profile-delete-message');
+    var deleteCancel = document.getElementById('profile-delete-cancel');
+    var deleteConfirm = document.getElementById('profile-delete-confirm');
+    var nameHandler = null;
+
+    function askName(opts, onSave) {
+      if (!nameDialog || !nameDialog.showModal) {
+        showError('Could not open the profile dialog.');
+        return;
+      }
+      nameHandler = function (raw) {
+        var name = (raw || '').trim().slice(0, MAX_NAME_LEN);
+        if (!name) {
+          if (nameError) {
+            nameError.textContent = 'Enter a profile name.';
+            nameError.classList.remove('is-hidden');
+          }
+          if (nameInput) nameInput.focus();
+          return false;
+        }
+        onSave(name);
+        return true;
+      };
+      if (nameTitle) nameTitle.textContent = opts.title;
+      if (nameLabel) nameLabel.textContent = opts.label;
+      if (nameSave) nameSave.textContent = opts.saveLabel;
+      if (nameInput) nameInput.value = opts.value || '';
+      if (nameError) { nameError.textContent = ''; nameError.classList.add('is-hidden'); }
+      nameDialog.showModal();
+      if (nameInput) {
+        nameInput.focus();
+        if (nameInput.select) nameInput.select();
+      }
+    }
+
+    if (nameForm) nameForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (!nameHandler) return;
+      if (nameHandler(nameInput ? nameInput.value : '')) {
+        nameHandler = null;
+        if (nameDialog) nameDialog.close();
+      }
+    });
+    if (nameCancel) nameCancel.addEventListener('click', function () {
+      nameHandler = null;
+      if (nameDialog) nameDialog.close();
+    });
+    if (nameDialog) nameDialog.addEventListener('close', function () { nameHandler = null; });
+    if (nameInput) nameInput.addEventListener('input', function () {
+      if (nameError) nameError.classList.add('is-hidden');
+    });
+
+    function newProfile() {
+      askName(
+        { title: 'New profile', label: 'Profile name', saveLabel: 'Create profile' },
+        function (name) {
+          var p = defaultProfile();
+          p.name = name;
+          state.profiles[p.id] = p;
+          state.activeProfileId = p.id;
+          saveState(state);
+          renderProfileSelect();
+          applyProfileToForm(p);
+        }
+      );
     }
 
     function renameProfile() {
       var p = activeProfile();
       if (!p) return;
-      var name = window.prompt('New name', p.name);
-      if (!name) return;
-      name = name.trim().slice(0, MAX_NAME_LEN);
-      if (!name) return;
-      collectFormIntoProfile(p);
-      p.name = name;
-      saveState(state);
-      renderProfileSelect();
+      askName(
+        { title: 'Rename profile', label: 'New name', saveLabel: 'Save name', value: p.name },
+        function (name) {
+          collectFormIntoProfile(p);
+          p.name = name;
+          saveState(state);
+          renderProfileSelect();
+        }
+      );
     }
 
-    function deleteProfile() {
-      if (Object.keys(state.profiles).length <= 1) { showError('Keep at least one profile.'); return; }
-      if (!window.confirm('Delete this profile?')) return;
+    function applyDelete() {
       delete state.profiles[state.activeProfileId];
       state.activeProfileId = Object.keys(state.profiles)[0];
       saveState(state);
       renderProfileSelect();
       applyProfileToForm(activeProfile());
     }
+
+    function deleteProfile() {
+      if (Object.keys(state.profiles).length <= 1) { showError('Keep at least one profile.'); return; }
+      var p = activeProfile();
+      if (!p) return;
+      if (!deleteDialog || !deleteDialog.showModal) {
+        showError('Could not open the profile dialog.');
+        return;
+      }
+      if (deleteMessage) {
+        deleteMessage.textContent =
+          'Delete the profile "' + p.name + '"? Its categories, custom terms, and languages are removed from this browser.';
+      }
+      deleteDialog.showModal();
+    }
+
+    if (deleteCancel) deleteCancel.addEventListener('click', function () {
+      if (deleteDialog) deleteDialog.close();
+    });
+    if (deleteConfirm) deleteConfirm.addEventListener('click', function () {
+      if (deleteDialog) deleteDialog.close();
+      applyDelete();
+    });
 
     function exportProfile() {
       var p = collectFormIntoProfile(activeProfile());
@@ -506,5 +835,119 @@
     });
   })();
 
+  (function () {
+    function labelFor(box) {
+      var label = box.closest ? box.closest('label') : box.parentNode;
+      return label ? label.textContent.trim().replace(/\s+/g, ' ') : box.value;
+    }
+    function updateForm(formId, summaryId, toggleId) {
+      var form = document.getElementById(formId);
+      var summary = document.getElementById(summaryId);
+      if (!form || !summary) return;
+      var boxes = form.querySelectorAll('input[name="categories"]');
+      if (!boxes.length) return;
+      var chosen = [];
+      var fallback = '';
+      boxes.forEach(function (box) {
+        if (box.value === 'allium') fallback = labelFor(box);
+        if (box.checked) chosen.push(labelFor(box));
+      });
+      if (chosen.length) {
+        summary.textContent = 'Checking for: ' + chosen.join(', ') + '.';
+      } else {
+        summary.textContent = 'Checking for: ' + (fallback || 'Onion & garlic') + ' (default).';
+      }
+      var toggle = document.getElementById(toggleId);
+      if (toggle) {
+        toggle.textContent = chosen.length
+          ? 'Choose categories (' + chosen.length + ' selected)'
+          : 'Choose categories';
+      }
+    }
+    window.ingUpdateCategorySummary = function () {
+      updateForm('scan-form', 'form-checking-for', 'categories-toggle');
+      updateForm('review-form', 'review-checking-for', 'review-categories-toggle');
+    };
+    ['scan-form', 'review-form'].forEach(function (formId) {
+      var form = document.getElementById(formId);
+      if (!form) return;
+      form.querySelectorAll('input[name="categories"]').forEach(function (box) {
+        box.addEventListener('change', window.ingUpdateCategorySummary);
+      });
+    });
+    window.ingUpdateCategorySummary();
+  })();
+
+  (function () {
+    var panel = document.getElementById('first-run');
+    var saveBtn = document.getElementById('first-run-save');
+    var skipBtn = document.getElementById('first-run-skip');
+    var errorEl = document.getElementById('first-run-error');
+    var form = document.getElementById('scan-form');
+    if (!panel || !saveBtn || !skipBtn || !form) return;
+
+    var ONBOARDED_KEY = 'ing_guard_onboarded_v1';
+    var CATEGORY_KEY = {{ category_storage_key|tojson }};
+
+    function isOnboarded() {
+      try { return localStorage.getItem(ONBOARDED_KEY) === '1'; } catch (e) { return true; }
+    }
+    function markOnboarded() {
+      try { localStorage.setItem(ONBOARDED_KEY, '1'); } catch (e) {}
+    }
+    function firstRunBoxes() {
+      return panel.querySelectorAll('input[name="first_run_categories"]');
+    }
+    function scanBoxes() {
+      return form.querySelectorAll('input[name="categories"]');
+    }
+    function focusPhoto() {
+      var photo = document.getElementById('photo');
+      if (photo) photo.focus();
+    }
+
+    if (isOnboarded()) {
+      panel.classList.add('is-hidden');
+      return;
+    }
+
+    // Start from the active profile's categories (applied by the profile script).
+    var current = [];
+    scanBoxes().forEach(function (b) { if (b.checked) current.push(b.value); });
+    firstRunBoxes().forEach(function (b) {
+      b.checked = current.indexOf(b.value) !== -1;
+      b.addEventListener('change', function () {
+        if (errorEl) errorEl.classList.add('is-hidden');
+      });
+    });
+    panel.classList.remove('is-hidden');
+
+    saveBtn.addEventListener('click', function () {
+      var chosen = [];
+      firstRunBoxes().forEach(function (b) { if (b.checked) chosen.push(b.value); });
+      if (!chosen.length) {
+        if (errorEl) {
+          errorEl.textContent = 'Choose at least one ingredient, or choose Skip.';
+          errorEl.classList.remove('is-hidden');
+        }
+        if (firstRunBoxes()[0]) firstRunBoxes()[0].focus();
+        return;
+      }
+      if (errorEl) errorEl.classList.add('is-hidden');
+      scanBoxes().forEach(function (b) { b.checked = chosen.indexOf(b.value) !== -1; });
+      if (window.ingSaveProfileFromForm) window.ingSaveProfileFromForm();
+      if (window.ingUpdateCategorySummary) window.ingUpdateCategorySummary();
+      try { localStorage.setItem(CATEGORY_KEY, JSON.stringify(chosen)); } catch (e) {}
+      markOnboarded();
+      panel.classList.add('is-hidden');
+      focusPhoto();
+    });
+
+    skipBtn.addEventListener('click', function () {
+      markOnboarded();
+      panel.classList.add('is-hidden');
+      focusPhoto();
+    });
+  })();
 </script>
 {% endblock %}

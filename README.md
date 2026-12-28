@@ -121,8 +121,14 @@ RapidOCR is now supported as an optional backend. Install it with
 and it is often better on menus than Tesseract.
 
 Gemini is also supported as a cloud backend. Set `GEMINI_API_KEY` in
-`.env` and choose "Gemini" in the upload dropdown. It sends the photo to
+`.env` and choose "Gemini" under "Scan options" on the photo form. It sends the photo to
 Google and returns a clean list of dishes. The free tier has rate limits.
+If Gemini is busy, a pop-up asks you to wait and try again.
+
+Photos are resized in the browser to at most 2400 px on the longest side
+before upload. The server also downscales large images instead of
+rejecting them (`MAX_IMAGE_SIDE`, default 2400; `GEMINI_MAX_IMAGE_SIDE`,
+default 2048). Images stay in memory only.
 
 Tesseract stays the default.
 
@@ -193,6 +199,31 @@ Rules:
 - A "Menu language" hint changes OCR and the coverage check only. It
   does not change which ingredients are flagged.
 - No machine translation is used in the matching path.
+
+## Web UI (Slice 10)
+
+The web app is mobile-first and works on its own without an account.
+
+- **Photo first:** the photo form ("Take or choose a photo") comes before
+the paste form. Engine, columns, and photo language hint are inside a
+closed "Scan options" control.
+- **First visit:** a short, skippable "What do you avoid?" step saves the
+chosen categories to the local profile and to the review page. It is
+remembered in the browser only (`ing_guard_onboarded_v1`). Profiles and
+category choices stay in this browser; nothing is stored on the server.
+- **Results:** results render above the forms. The worst verdict comes
+first, then the summary, the "Checking for" row, language coverage, the
+disclaimer, and a sticky filter bar with counts. The safety net lists only
+triggers not already shown in a dish row.
+- **Design:** one system typeface, one neutral ramp, light and dark mode
+from the OS setting, 44px tap targets. Every text pair meets WCAG AA
+(4.5:1) and control edges meet 3:1. `tests/test_design_tokens.py` checks
+the tokens, contrast and reduced-motion rule.
+- **Messages:** loading and error text uses live regions. Profile
+New/Rename/Delete use native dialogs. Panels close on Escape.
+
+Quality gates and known gaps: [`docs/quality-gates.md`](docs/quality-gates.md).
+Usability test script for 3-5 people: [`docs/usability-test.md`](docs/usability-test.md).
 
 ## Run the tests
 

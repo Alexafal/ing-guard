@@ -2,6 +2,17 @@
 {% block title %}Account deleted{% endblock %}
 {% block content %}
   <h1>Your account was deleted.</h1>
-  <p class="lede">Your email, password hash, and sessions were removed. You are signed out.</p>
+  <p class="lede">Your email, password hash, and sessions were removed. Profiles saved for this account in this browser were removed. You are signed out.</p>
   <p><a href="/">Go to the scanner</a>.</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var keys = [{{ profile_storage_key|tojson }}, {{ category_storage_key|tojson }}];
+    try {
+      keys.forEach(function (key) { localStorage.removeItem(key); });
+    } catch (e) {}
+  })();
+</script>
 {% endblock %}

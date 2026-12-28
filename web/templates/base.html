@@ -8,7 +8,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <main id="main" class="container">
+  <div class="container">
     <nav class="account-bar" aria-label="Account">
     {% if current_user %}
       <span>Signed in as <strong>{{ current_user.email }}</strong></span>
@@ -23,8 +23,10 @@
       <a href="/signup">Create account</a>
     {% endif %}
     </nav>
-    {% block content %}{% endblock %}
-  </main>
+    <main id="main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 
   {% block scripts %}{% endblock %}
 </body>

@@ -1,8 +1,12 @@
 """Tests for the account web routes: sign up, sign in, sign out, cookies."""
 
+import io
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
+
+from PIL import Image
 
 import pytest
 from alembic import command
@@ -526,3 +530,97 @@ def test_delete_account_wrong_password_then_success(env):
 
         with pytest.raises(accounts.InvalidCredentialsError):
             accounts.delete_account(db, user_id, PASSWORD)
+
+
+# --- per-account profile storage --------------------------------------
+
+def test_index_profile_storage_key_is_scoped_per_account(env):
+    client, factory = env
+
+    signed_out = client.get("/")
+    assert signed_out.status_code == 200
+    assert 'var STORAGE_KEY = "ing_guard_profiles_v1";' in signed_out.text
+
+    assert _sign_up(client, email="a@example.com").status_code == 303
+    with factory() as db:
+        a_id = db.scalar(select(User).where(User.email == "a@example.com")).id
+    home_a = client.get("/")
+    key_a = f'var STORAGE_KEY = "ing_guard_profiles_v1:u:{a_id}";'
+    assert key_a in home_a.text
+    assert 'ing_guard_profiles_v1";' not in home_a.text
+
+    logout_token = _form_token(home_a.text)
+    assert client.post(
+        "/logout", data={"csrf_token": logout_token}, follow_redirects=False,
+    ).status_code == 303
+
+    assert _sign_up(client, email="b@example.com").status_code == 303
+    with factory() as db:
+        b_id = db.scalar(select(User).where(User.email == "b@example.com")).id
+    home_b = client.get("/")
+    assert a_id != b_id
+    assert f'var STORAGE_KEY = "ing_guard_profiles_v1:u:{b_id}";' in home_b.text
+    assert key_a not in home_b.text
+
+
+def test_scan_post_keeps_account_profile_storage_key(env):
+    client, factory = env
+    assert _sign_up(client, email="scan@example.com").status_code == 303
+    with factory() as db:
+        uid = db.scalar(select(User).where(User.email == "scan@example.com")).id
+    key = f'var STORAGE_KEY = "ing_guard_profiles_v1:u:{uid}";'
+
+    response = client.post(
+        "/", data={"menu_text": "Garlic Bread - butter, herbs"},
+    )
+    assert response.status_code == 200
+    assert key in response.text
+
+    empty = client.post("/", data={"menu_text": "   "})
+    assert empty.status_code == 200
+    assert key in empty.text
+
+
+def test_review_page_category_storage_key_is_scoped_per_account(env, monkeypatch):
+    import allium_scanner.ocr as ocr_module
+
+    client, factory = env
+    assert _sign_up(client, email="photo@example.com").status_code == 303
+    with factory() as db:
+        uid = db.scalar(select(User).where(User.email == "photo@example.com")).id
+
+    monkeypatch.setattr(
+        ocr_module, "extract_text",
+        lambda *args, **kwargs: SimpleNamespace(
+            text="Garlic Bread", warnings=[], mean_confidence=95.0,
+        ),
+    )
+    buffer = io.BytesIO()
+    Image.new("RGB", (20, 20), "white").save(buffer, format="PNG")
+    response = client.post(
+        "/upload",
+        files={"file": ("menu.png", buffer.getvalue(), "image/png")},
+    )
+    assert response.status_code == 200
+    assert f'var KEY = "ing_guard_categories:u:{uid}";' in response.text
+
+
+def test_delete_success_page_removes_only_this_accounts_local_data(env):
+    client, factory = env
+    assert _sign_up(client, email="gone@example.com").status_code == 303
+    with factory() as db:
+        uid = db.scalar(select(User).where(User.email == "gone@example.com")).id
+        other = accounts.create_user(db, "other@example.com", PASSWORD)
+        other_id = other.id
+
+    token = _form_token(client.get("/account/delete").text)
+    response = client.post(
+        "/account/delete",
+        data={"password": PASSWORD, "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert "localStorage.removeItem" in response.text
+    assert f'"ing_guard_profiles_v1:u:{uid}"' in response.text
+    assert f'"ing_guard_categories:u:{uid}"' in response.text
+    assert other_id not in response.text

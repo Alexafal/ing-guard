@@ -58,6 +58,16 @@ class OcrUnavailableError(OcrError, RuntimeError):
     """Raised when the Tesseract binary is not installed or not found."""
 
 
+GEMINI_BUSY_MESSAGE = (
+    "Gemini is busy right now. Wait a moment and try again, "
+    "or choose a local scan method."
+)
+
+
+class OcrBusyError(OcrError):
+    """Raised when a cloud OCR service is busy or rate limited."""
+
+
 @dataclass
 class OcrResult:
     text: str
@@ -85,6 +95,53 @@ def _ensure_tesseract() -> str:
         "macOS: brew install tesseract; "
         "Ubuntu: sudo apt install tesseract-ocr tesseract-ocr-eng tesseract-ocr-ind."
     )
+
+
+def _downscale_image(
+    image_bytes: bytes,
+    max_side: int,
+    max_pixels: int,
+    jpeg_quality: int = 86,
+) -> bytes:
+    """Downscale image bytes in memory so photos fit limits and OCR is faster.
+
+    Returns JPEG bytes when the image is too big. Never upscales. On any
+    decode problem, returns the original bytes so callers can raise a clear
+    error.
+    """
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as raw:
+            width, height = raw.size
+            if width <= 0 or height <= 0:
+                return image_bytes
+            longest = max(width, height)
+            scale = 1.0
+            if max_side and longest > max_side:
+                scale = max_side / float(longest)
+            if max_pixels and width * height * scale * scale > max_pixels:
+                scale = min(
+                    scale, (max_pixels / float(width * height)) ** 0.5,
+                )
+            if scale >= 1.0:
+                return image_bytes
+            new_size = (
+                max(1, int(round(width * scale))),
+                max(1, int(round(height * scale))),
+            )
+            # JPEG draft mode decodes at a smaller size, which is much faster.
+            raw.draft("RGB", new_size)
+            image = ImageOps.exif_transpose(raw)
+            if image.size != new_size:
+                image = image.resize(new_size, Image.LANCZOS)
+            if image.mode != "RGB":
+                image = image.convert("RGB")
+            buffer = io.BytesIO()
+            image.save(
+                buffer, format="JPEG", quality=jpeg_quality, optimize=True,
+            )
+            return buffer.getvalue()
+    except Exception:
+        return image_bytes
 
 
 def _extract_rapidocr(image_bytes: bytes, columns=None) -> OcrResult:
@@ -162,20 +219,13 @@ def _extract_gemini(image_bytes: bytes, columns=None) -> OcrResult:
         )
     model = _setting("GEMINI_MODEL", "gemini-3.5-flash")
 
-    # Downscale very large photos so they fit API limits and memory.
+    # Downscale large photos before upload: smaller payloads are faster and
+    # hit request size limits less often.
     max_pixels = _setting("MAX_IMAGE_PIXELS", 25_000_000)
-    try:
-        with Image.open(io.BytesIO(image_bytes)) as probe:
-            width, height = probe.size
-            if width * height > max_pixels:
-                scale = (max_pixels / (width * height)) ** 0.5
-                new_size = (max(1, int(width * scale)), max(1, int(height * scale)))
-                resized = probe.convert("RGB").resize(new_size, Image.LANCZOS)
-                buffer = io.BytesIO()
-                resized.save(buffer, format="JPEG", quality=90)
-                image_bytes = buffer.getvalue()
-    except Exception:
-        pass
+    max_side = _setting("GEMINI_MAX_IMAGE_SIDE", 2048)
+    image_bytes = _downscale_image(
+        image_bytes, max_side=max_side, max_pixels=max_pixels,
+    )
 
     # Detect mime type from the bytes.
     mime_type = "image/jpeg"
@@ -227,9 +277,28 @@ def _extract_gemini(image_bytes: bytes, columns=None) -> OcrResult:
     except Exception as error:
         raise OcrError(f"Gemini request failed: {error}") from error
 
+    if response.status_code in (429, 503):
+        raise OcrBusyError(GEMINI_BUSY_MESSAGE)
     if response.status_code != 200:
+        body = (response.text or "")[:500]
+        lowered = body.lower()
+        if any(
+            marker in lowered
+            for marker in (
+                "overloaded", "high demand", "resource_exhausted",
+                "unavailable", "service is currently",
+            )
+        ):
+            raise OcrBusyError(GEMINI_BUSY_MESSAGE)
+        if response.status_code == 413 or (
+            "payload" in lowered and "exceed" in lowered
+        ):
+            raise OcrError(
+                "The photo is too large for Gemini. "
+                "Use a smaller or clearer photo."
+            )
         raise OcrError(
-            f"Gemini request failed ({response.status_code}): {response.text[:200]}"
+            f"Gemini request failed ({response.status_code}): {body[:200]}"
         )
 
     try:
@@ -556,20 +625,22 @@ def extract_text(image_bytes: bytes, engine: str | None = None, columns=None, la
     if engine_name == "tesseract":
         _validate_tesseract_langs(langs)
 
-    # Enforce our own pixel limit up front to avoid decompression bombs.
-    # Pillow also has a guard, but we want a clear error message. Gemini
-    # downscales large images instead of failing.
+    # Validate the image header up front. Pillow also has a decompression
+    # bomb guard, but we want a clear error for non-images.
     try:
         probe = Image.open(io.BytesIO(image_bytes))
-        width, height = probe.size
         probe.close()
     except Exception as error:
         raise OcrError(f"Could not read image: {error}") from error
 
-    if width * height > max_pixels and engine_name != "gemini":
-        raise OcrError(
-            f"Image is too large ({width}x{height} = {width * height} pixels). "
-            f"The limit is {max_pixels} pixels."
+    # Large photos are downscaled in memory instead of rejected. This keeps
+    # them within pixel limits and makes local OCR faster. Gemini does its
+    # own tighter downscale before upload.
+    if engine_name != "gemini":
+        image_bytes = _downscale_image(
+            image_bytes,
+            max_side=_setting("MAX_IMAGE_SIDE", 2400),
+            max_pixels=max_pixels,
         )
 
     # verify() checks the file is a valid image without decoding all pixels.

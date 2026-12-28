@@ -59,3 +59,45 @@ PROJECT UPDATE: Slice 9 Step E native terms. Rules:
   Thai "ไข่มุก" (tapioca pearls), Korean "들깨" (perilla), Chinese "蟹味菇"
   (shimeji mushroom), and plant milks / nut butters.
 - Thai generic nut/bean word "ถั่ว" is HIDDEN (CHECK), not DIRECT (RISKY).
+
+PROJECT UPDATE: Per-account profiles. Rules:
+- Profile storage is scoped by account in localStorage: "ing_guard_profiles_v1"
+  for signed-out use and "ing_guard_profiles_v1:u:<user id>" for a signed-in
+  account. Never use the email in a storage key.
+- The review page category key is scoped the same way: "ing_guard_categories"
+  signed out and "ing_guard_categories:u:<user id>" signed in.
+- Profiles never move between accounts. Account deletion removes that account's
+  local profile and category keys from this browser.
+
+PROJECT UPDATE: Slice 10 UI/UX redesign. Rules:
+- Design brief is binding: calm, precise tool; one system typeface; one accent;
+  no gradients, glows, emoji decoration, hero sections, nested cards or heavy
+  shadows; dark mode follows the OS. Verdicts never rely on colour alone (text
+  plus shape marker); "No known triggers found" stays muted.
+- Every text/background pair in light and dark meets 4.5:1; control edges and
+  focus rings meet 3:1. tests/test_design_tokens.py enforces tokens, contrast
+  and the reduced-motion rule.
+- Results render before the forms. Worst verdict group first (stable sort,
+  presentation only), then summary, "Checking for" row, coverage line,
+  disclaimer, deduped safety net, sticky filters and dish rows. Never remove
+  or weaken the disclaimer, coverage line, OCR warning or review step.
+- Input flow: photo first ("Take or choose a photo", no capture attribute),
+  scan options behind a disclosure, paste second. First-run category step is
+  skippable and remembered only in the browser ("ing_guard_onboarded_v1"); it
+  reuses the profile and category storage keys. Do not store it server-side.
+- Loading and error messages use role=status / role=alert live regions.
+  Profile New/Rename/Delete use native <dialog> elements, not prompt/confirm.
+- Account nav sits outside <main>; the skip link targets main content. Forms
+  have aria-labels; panels close on Escape and return focus to their toggle.
+- Quality checks and known gaps: docs/quality-gates.md. Usability test
+  script: docs/usability-test.md.
+
+PROJECT UPDATE: OCR photo handling. Rules:
+- Resize photos before OCR instead of rejecting large pixel counts: in the
+  browser to at most 2400 px on the longest side, on the server with
+  MAX_IMAGE_SIDE (default 2400) and GEMINI_MAX_IMAGE_SIDE (default 2048).
+- Images stay in memory only; resizing never writes to disk and never logs.
+- Gemini busy or rate-limited responses (429, 503, overloaded) raise
+  OcrBusyError. The upload form posts with fetch and shows a pop-up that
+  asks the user to wait and try again, instead of navigating to an error page.
+- Other upload errors also show in the same pop-up.

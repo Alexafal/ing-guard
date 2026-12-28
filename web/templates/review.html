@@ -5,7 +5,7 @@
   <p class="lede">Check the text below. Fix any mistakes, then scan.</p>
 
   {% if warnings %}
-  <div class="ocr-warnings" role="status" aria-live="polite">
+  <div class="banner ocr-warnings" role="status" aria-live="polite">
     {% for w in warnings %}
     <p class="state state--warning">{{ w }}</p>
     {% endfor %}
@@ -13,10 +13,11 @@
   </div>
   {% endif %}
 
-  <form method="post" action="/" class="scan-form" id="review-form" novalidate>
+  <form method="post" action="/" class="scan-form" id="review-form" aria-label="Scan the text read from the photo" novalidate>
     <input type="hidden" name="ocr" value="1">
     <fieldset class="category-fieldset">
       <legend>What do you avoid?</legend>
+      <p class="category-summary" id="review-checking-for">Checking for: {{ selected_category_names|join(", ") }}.</p>
       <button type="button" class="dropdown-toggle" id="review-categories-toggle" aria-expanded="false" aria-controls="review-categories-panel">Choose categories</button>
       <div class="dropdown-panel is-hidden" id="review-categories-panel">
       {% for group in category_groups %}
@@ -55,15 +56,17 @@
       <button type="submit" class="btn-primary" id="scan-btn">Scan menu</button>
       <a class="link-btn" href="/">Upload a different photo</a>
     </div>
+    <p class="state state--loading live-status" id="review-loading" role="status" aria-live="polite"></p>
   </form>
 
-  <p class="disclaimer">Read from a photo. Compare with the menu.</p>
+  <p class="disclaimer">Text was read from a photo. Compare it with the menu before trusting any result.</p>
 {% endblock %}
 
 {% block scripts %}
 <script>
   (function () {
-    document.querySelectorAll('.dropdown-toggle').forEach(function (btn) {
+    var toggles = document.querySelectorAll('.dropdown-toggle');
+    toggles.forEach(function (btn) {
       btn.addEventListener('click', function () {
         var panel = document.getElementById(btn.getAttribute('aria-controls'));
         if (!panel) return;
@@ -71,20 +74,34 @@
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
     });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' && event.key !== 'Esc') return;
+      if (document.querySelector('dialog[open]')) return;
+      var active = document.activeElement;
+      toggles.forEach(function (btn) {
+        var panel = document.getElementById(btn.getAttribute('aria-controls'));
+        if (!panel || panel.classList.contains('is-hidden')) return;
+        panel.classList.add('is-hidden');
+        btn.setAttribute('aria-expanded', 'false');
+        if (panel.contains(active) || active === btn) btn.focus();
+      });
+    });
   })();
 
   (function () {
     var form = document.getElementById('review-form');
     var btn = document.getElementById('scan-btn');
+    var loading = document.getElementById('review-loading');
     if (!form || !btn) return;
     form.addEventListener('submit', function () {
       btn.disabled = true;
       btn.textContent = 'Scanning...';
+      if (loading) loading.textContent = 'Checking each dish. This takes a moment.';
     });
   })();
 
   (function () {
-    var KEY = 'ing_guard_categories';
+    var KEY = {{ category_storage_key|tojson }};
     var boxes = document.querySelectorAll('input[name="categories"]');
     if (!boxes.length) return;
     try {
@@ -102,6 +119,40 @@
         try { localStorage.setItem(KEY, JSON.stringify(chosen)); } catch (e) {}
       });
     });
+  })();
+
+  (function () {
+    function labelFor(box) {
+      var label = box.closest ? box.closest('label') : box.parentNode;
+      return label ? label.textContent.trim().replace(/\s+/g, ' ') : box.value;
+    }
+    var form = document.getElementById('review-form');
+    var summary = document.getElementById('review-checking-for');
+    var toggle = document.getElementById('review-categories-toggle');
+    if (!form || !summary) return;
+    function updateSummary() {
+      var boxes = form.querySelectorAll('input[name="categories"]');
+      var chosen = [];
+      var fallback = '';
+      boxes.forEach(function (box) {
+        if (box.value === 'allium') fallback = labelFor(box);
+        if (box.checked) chosen.push(labelFor(box));
+      });
+      if (chosen.length) {
+        summary.textContent = 'Checking for: ' + chosen.join(', ') + '.';
+      } else {
+        summary.textContent = 'Checking for: ' + (fallback || 'Onion & garlic') + ' (default).';
+      }
+      if (toggle) {
+        toggle.textContent = chosen.length
+          ? 'Choose categories (' + chosen.length + ' selected)'
+          : 'Choose categories';
+      }
+    }
+    form.querySelectorAll('input[name="categories"]').forEach(function (box) {
+      box.addEventListener('change', updateSummary);
+    });
+    updateSummary();
   })();
 </script>
 {% endblock %}

@@ -51,6 +51,23 @@ def test_valid_image_shows_review_page_with_text():
     assert "garlic" in response.text.lower()
 
 
+def test_gemini_busy_returns_503_with_retry_message(monkeypatch):
+    from allium_scanner.ocr import GEMINI_BUSY_MESSAGE, OcrBusyError
+
+    def _busy(*args, **kwargs):
+        raise OcrBusyError(GEMINI_BUSY_MESSAGE)
+
+    monkeypatch.setattr("allium_scanner.ocr.extract_text", _busy)
+    image_bytes = _make_image("Garlic Bread")
+    response = client.post(
+        "/upload",
+        files={"file": ("menu.png", image_bytes, "image/png")},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == GEMINI_BUSY_MESSAGE
+    assert "try again" in response.json()["detail"].lower()
+
+
 def test_tesseract_missing_returns_503(monkeypatch):
     from allium_scanner.ocr import OcrUnavailableError
 
@@ -70,5 +87,8 @@ def test_tesseract_missing_returns_503(monkeypatch):
 def test_final_results_show_ocr_banner():
     response = client.post("/", data={"menu_text": "Garlic Bread", "ocr": "1"})
     assert response.status_code == 200
-    assert "Read from a photo. Compare with the menu." in response.text
+    assert (
+        "Text was read from a photo. Compare it with the menu before trusting any result."
+        in response.text
+    )
     assert "garlic" in response.text.lower()

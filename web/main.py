@@ -20,14 +20,16 @@ from allium_scanner import MenuItem, parse_menu_text, scan_menu
 from allium_scanner.checker import (
     MAX_INPUT_CHARS, _normalize_custom_terms, scan as scan_text,
 )
-from allium_scanner.ocr import OcrError, OcrUnavailableError
+from allium_scanner.ocr import OcrBusyError, OcrError, OcrUnavailableError
 from allium_scanner.languages import LANGUAGES, TESSERACT_CODES
 from allium_scanner.triggers import REGISTRY
 import allium_scanner.ocr as ocr_module
 from .auth_routes import (
     CurrentUser,
     build_auth_router,
+    category_storage_key,
     get_current_user,
+    profile_storage_key,
 )
 from .config import MAX_ITEMS, MAX_TEXT_CHARS, MAX_UPLOAD_MB
 from .csrf import csrf_cookie_middleware
@@ -60,6 +62,10 @@ def _category_label(key: str) -> str:
     return category.label if category else key
 
 
+def _category_names(keys) -> list[str]:
+    return [_category_label(key) for key in keys]
+
+
 def _selected_categories(raw) -> list[str]:
     """Validate the selected categories. Default to allium when none given."""
     selected = []
@@ -87,6 +93,24 @@ def _selected_languages(raw) -> list[str]:
         if code and code in LANGUAGES and code not in selected:
             selected.append(code)
     return selected
+
+
+def _coverage_summary(languages) -> str:
+    """Compact 'Checked in' line with reviewed and draft languages grouped."""
+    reviewed = []
+    draft = []
+    for code in languages:
+        language = LANGUAGES.get(code)
+        if language is None:
+            continue
+        target = reviewed if language.status == "reviewed" else draft
+        target.append(language.name)
+    parts = []
+    if reviewed:
+        parts.append(", ".join(reviewed) + " (reviewed)")
+    if draft:
+        parts.append(", ".join(draft) + " (draft)")
+    return "Checked in: " + "; ".join(parts) + "."
 
 
 def _verdict_label(verdict: str, category_results: dict, selected: list[str]) -> str:
@@ -165,12 +189,15 @@ def index(
     return templates.TemplateResponse(
         request, "index.html",
         {
-            "menu_text": "", "empty": True, "error": None, "results": None,
+            "menu_text": "", "empty": False, "error": None, "results": None,
             "summary": None, "ocr": False, "max_upload_mb": MAX_UPLOAD_MB,
             "selected_categories": selected,
+            "selected_category_names": _category_names(selected),
             "selected_languages": [],
             "category_groups": CATEGORY_GROUPS,
             "available_languages": sorted(LANGUAGES.items()),
+            "profile_storage_key": profile_storage_key(current_user),
+            "category_storage_key": category_storage_key(current_user),
             "current_user": current_user,
         },
     )
@@ -194,6 +221,8 @@ def scan_form(
     summary = None
     safety_matches = []
     safety_coverage_warning = ""
+    counts = {"risky": 0, "check": 0, "safe": 0}
+    checking_for = None
 
     try:
         selected = _selected_categories(categories)
@@ -223,9 +252,12 @@ def scan_form(
                 "results": None, "summary": None, "ocr": False,
                 "safety_matches": [], "max_upload_mb": MAX_UPLOAD_MB,
                 "selected_categories": selected,
+                "selected_category_names": _category_names(selected),
                 "selected_languages": selected_languages,
                 "category_groups": CATEGORY_GROUPS,
                 "available_languages": sorted(LANGUAGES.items()),
+                "profile_storage_key": profile_storage_key(current_user),
+                "category_storage_key": category_storage_key(current_user),
                 "current_user": current_user,
             },
         )
@@ -294,9 +326,22 @@ def scan_form(
                 summary = (
                     f"{n} dish{'es' if n != 1 else ''}: "
                     f"{counts['risky']} contain{'s' if counts['risky'] == 1 else ''} flagged ingredients, "
-                    f"{counts['check']} need checking, "
-                    f"{counts['safe']} no known triggers found."
+                    f"{counts['check']} need{'s' if counts['check'] == 1 else ''} checking, "
+                    f"{counts['safe']} with no known triggers found."
                 )
+
+                # Presentation order only: worst verdict group first, stable
+                # inside each group. The checker result is unchanged.
+                verdict_order = {"risky": 0, "check": 1, "safe": 2}
+                results.sort(key=lambda row: verdict_order[row["verdict"]])
+
+                covered_languages = scanned[0].scan_result.languages if scanned else ()
+                coverage_line = _coverage_summary(covered_languages)
+                checking_for = {
+                    "categories": ", ".join(_category_label(key) for key in selected),
+                    "coverage_line": coverage_line,
+                    "custom_terms": list(selected_custom),
+                }
 
                 # Safety net: scan the full raw text as one block. A grouping
                 # error cannot hide a trigger that appears anywhere. Long text
@@ -332,6 +377,19 @@ def scan_form(
                             }
                         )
 
+                # Show only triggers the dish rows do not already show, so
+                # the safety net stays short and still catches grouping gaps.
+                shown_keys = {
+                    (m["category"], m["term"], m["tier"], m["negated"])
+                    for row in results
+                    for m in row["matches"]
+                }
+                safety_matches = [
+                    m for m in safety_matches
+                    if (m["category"], m["term"], m["tier"], m["negated"])
+                    not in shown_keys
+                ]
+
     return templates.TemplateResponse(
         request, "index.html",
         {
@@ -343,11 +401,16 @@ def scan_form(
             "ocr": from_ocr,
             "safety_matches": safety_matches,
             "safety_coverage_warning": safety_coverage_warning,
+            "counts": counts,
+            "checking_for": checking_for,
             "max_upload_mb": MAX_UPLOAD_MB,
             "selected_categories": selected,
+            "selected_category_names": _category_names(selected),
             "selected_languages": selected_languages,
             "category_groups": CATEGORY_GROUPS,
             "available_languages": sorted(LANGUAGES.items()),
+            "profile_storage_key": profile_storage_key(current_user),
+            "category_storage_key": category_storage_key(current_user),
             "current_user": current_user,
         },
     )
@@ -450,12 +513,14 @@ def upload(
         else:
             detail = message
         raise HTTPException(status_code=503, detail=detail)
+    except OcrBusyError as error:
+        raise HTTPException(status_code=503, detail=str(error))
     except OcrError as error:
         message = str(error).lower()
         if "too large" in message or "pixels" in message:
             raise HTTPException(
                 status_code=400,
-                detail="Image is too large. Try a smaller photo.",
+                detail="The photo is too large. Use a smaller or clearer photo.",
             )
         if "no text" in message:
             raise HTTPException(
@@ -491,9 +556,11 @@ def upload(
             "mean_confidence": ocr_result.mean_confidence,
             "max_upload_mb": MAX_UPLOAD_MB,
             "selected_categories": ["allium"],
+            "selected_category_names": _category_names(["allium"]),
             "selected_languages": selected_languages,
             "category_groups": CATEGORY_GROUPS,
             "available_languages": sorted(LANGUAGES.items()),
+            "category_storage_key": category_storage_key(current_user),
             "current_user": current_user,
         },
     )

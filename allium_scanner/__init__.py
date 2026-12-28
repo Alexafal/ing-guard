@@ -26,6 +26,7 @@ __all__ = [
 # OCR is optional: it needs pytesseract + Pillow (and the Tesseract binary).
 try:
     from .ocr import (
+        OcrBusyError,
         OcrError,
         OcrResult,
         OcrUnavailableError,
@@ -34,6 +35,7 @@ try:
     )
 
     __all__ += [
+        "OcrBusyError",
         "OcrError",
         "OcrResult",
         "OcrUnavailableError",

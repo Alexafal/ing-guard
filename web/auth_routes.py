@@ -26,12 +26,28 @@ from .db import get_db
 
 SESSION_COOKIE_NAME = "ing_guard_session"
 MESSAGE_CSRF_FAILED = "This form has expired. Reload the page and try again."
+PROFILE_STORAGE_KEY = "ing_guard_profiles_v1"
+CATEGORY_STORAGE_KEY = "ing_guard_categories"
 
 
 @dataclass(frozen=True)
 class CurrentUser:
     id: str
     email: str
+
+
+def profile_storage_key(current_user: Optional[CurrentUser]) -> str:
+    """Return the browser storage key for profiles, scoped per account."""
+    if current_user is None:
+        return PROFILE_STORAGE_KEY
+    return f"{PROFILE_STORAGE_KEY}:u:{current_user.id}"
+
+
+def category_storage_key(current_user: Optional[CurrentUser]) -> str:
+    """Return the review-page category storage key, scoped per account."""
+    if current_user is None:
+        return CATEGORY_STORAGE_KEY
+    return f"{CATEGORY_STORAGE_KEY}:u:{current_user.id}"
 
 
 def set_session_cookie(response, token: str) -> None:
@@ -233,7 +249,12 @@ def build_auth_router(templates) -> APIRouter:
                 status_code=400,
             )
         response = templates.TemplateResponse(
-            request, "account_deleted.html", {"current_user": None},
+            request, "account_deleted.html",
+            {
+                "current_user": None,
+                "profile_storage_key": profile_storage_key(current_user),
+                "category_storage_key": category_storage_key(current_user),
+            },
         )
         clear_session_cookie(response)
         return response

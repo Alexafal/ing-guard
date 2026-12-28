@@ -58,8 +58,10 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY") or None
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
 TESSERACT_CMD = os.environ.get("TESSERACT_CMD") or None
 OCR_TIMEOUT_SECONDS = _int("OCR_TIMEOUT_SECONDS", 30)
-# Reject images whose pixel count exceeds this to avoid decompression bombs.
+# Large photos are downscaled to fit these limits before OCR.
 MAX_IMAGE_PIXELS = _int("MAX_IMAGE_PIXELS", 25_000_000)
+MAX_IMAGE_SIDE = _int("MAX_IMAGE_SIDE", 2400)
+GEMINI_MAX_IMAGE_SIDE = _int("GEMINI_MAX_IMAGE_SIDE", 2048)
 
 OCR_PSM = _int("OCR_PSM", 4)
 COLUMN_GAP_RATIO = _float("COLUMN_GAP_RATIO", 0.02)
