@@ -11,7 +11,7 @@
     <button type="button" id="profile-rename" class="link-btn">Rename</button>
     <button type="button" id="profile-delete" class="link-btn">Delete</button>
     <button type="button" id="profile-export" class="link-btn">Export</button>
-    <label class="link-btn" for="profile-import">Import</label>
+    <button type="button" id="profile-import-btn" class="link-btn">Import</button>
     <input type="file" id="profile-import" accept="application/json" class="is-hidden">
   </section>
   <p class="state state--error is-hidden" id="profile-error" role="alert"></p>
@@ -274,7 +274,9 @@
 
     function emptyState() {
       var p = defaultProfile();
-      return { schemaVersion: 1, activeProfileId: p.id, profiles: {} };
+      var profiles = {};
+      profiles[p.id] = p;
+      return { schemaVersion: 1, activeProfileId: p.id, profiles: profiles };
     }
 
     function loadState() {
@@ -489,6 +491,8 @@
       if (fi.files && fi.files[0]) importProfile(fi.files[0]);
       fi.value = '';
     });
+    var fb = document.getElementById('profile-import-btn');
+    if (fb && fi) fb.addEventListener('click', function () { fi.click(); });
 
     // Initial apply.
     renderProfileSelect();

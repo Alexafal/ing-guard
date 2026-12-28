@@ -13,8 +13,8 @@
     <label for="email">Email</label>
     <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required value="{{ email }}">
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
-    <p class="helper">Use 10 to 128 characters.</p>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" aria-describedby="password-help" required>
+    <p class="helper" id="password-help">Use 10 to 128 characters.</p>
     <p class="helper">We store only your email and a password hash. We do not store your menu text or the ingredients you avoid.</p>
     <div class="actions">
       <button type="submit" class="btn-primary">Create account</button>

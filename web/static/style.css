@@ -316,7 +316,7 @@ button {
 /* ---------- States ---------- */
 .state { padding: var(--space-3) 0; color: var(--muted); }
 .state--error { color: var(--risky-text); }
-.is-hidden { display: none; }
+.is-hidden { display: none !important; }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -427,8 +427,65 @@ select {
   color: var(--muted);
   margin-bottom: var(--space-3);
 }
-.account-bar a { color: var(--text); }
+.account-bar a {
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.account-bar strong, .lede strong { overflow-wrap: anywhere; }
 .inline-form { display: inline; margin: 0; }
+
+/* ---------- Profiles and dropdown fieldsets ---------- */
+.profile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+.profile-bar label { margin: 0; }
+.profile-bar select {
+  width: auto;
+  flex: 1 1 160px;
+  margin-bottom: 0;
+}
+
+.category-fieldset,
+.language-fieldset {
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.category-fieldset legend,
+.language-fieldset legend {
+  font-weight: 600;
+  padding: 0 var(--space-1);
+}
+
+.category-group { margin-bottom: var(--space-2); }
+.category-group-label {
+  font-weight: 600;
+  margin: 0 0 var(--space-1);
+}
+.category-option,
+.language-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  font-weight: 400;
+  margin-bottom: 0;
+}
+.category-option input,
+.language-option input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex-shrink: 0;
+}
 
 .auth-form input[type="email"],
 .auth-form input[type="password"] {
