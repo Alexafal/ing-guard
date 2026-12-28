@@ -40,6 +40,12 @@ DIRECT = (
     "weizen", "mehl", "gerste", "roggen",
     # Vietnamese (TODO(review))
     "bot mi", "luoc mach", "lua mach",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "麸质", "小麦", "小麦粉", "面粉", "面筋", "大麦", "黑麦", "麦芽",
+    "麸", "生麩", "グルテン", "ライ麦", "デュラム小麦", "セモリナ",
+    "밀가루", "소맥", "글루텐", "보리", "호밀", "맥아", "듀럼밀",
+    "กลูเตน", "ข้าวสาลี", "แป้งสาลี", "ข้าวบาร์เลย์", "ข้าวไรย์",
+    "มอลต์", "เซโมลินา",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -83,6 +89,49 @@ HIDDEN = {
     "beer": "barley-based",
     "cereal": "often contains wheat or barley",
     "oats": "often cross-contact with gluten",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "面包": "wheat flour",
+    "面条": "wheat noodles are common",
+    "饺子": "wheat wrapper",
+    "包子": "wheat flour",
+    "馒头": "wheat flour",
+    "蛋糕": "wheat flour",
+    "饼干": "wheat flour",
+    "油条": "wheat flour",
+    "酱油": "usually contains wheat",
+    "パン": "wheat flour",
+    "麺": "wheat noodles are common",
+    "うどん": "wheat noodles are common",
+    "ラーメン": "wheat noodles are common",
+    "パスタ": "wheat pasta is common",
+    "餃子": "wheat wrapper",
+    "ワンタン": "wheat wrapper",
+    "天ぷら": "batter contains flour",
+    "ケーキ": "wheat flour",
+    "クッキー": "wheat flour",
+    "ピザ": "wheat crust",
+    "しょうゆ": "usually contains wheat",
+    "醤油": "usually contains wheat",
+    "빵": "wheat flour",
+    "국수": "wheat noodles are common",
+    "라면": "wheat noodles are common",
+    "파스타": "wheat pasta is common",
+    "만두": "wheat wrapper",
+    "튀김": "batter often contains flour",
+    "케이크": "wheat flour",
+    "쿠키": "wheat flour",
+    "피자": "wheat crust",
+    "간장": "usually contains wheat",
+    "ขนมปัง": "wheat flour",
+    "บะหมี่": "wheat noodles are common",
+    "ก๋วยเตี๋ยว": "noodles may contain wheat",
+    "เกี๊ยว": "wheat wrapper",
+    "เทมปุระ": "batter contains flour",
+    "เค้ก": "wheat flour",
+    "คุกกี้": "wheat flour",
+    "พิซซ่า": "wheat crust",
+    "ซีอิ๊ว": "usually contains wheat",
+    "ข้าวโอ๊ต": "often cross-contact with gluten",
 }
 
 CONTEXT = {
@@ -106,6 +155,8 @@ EXCLUSIONS = (
     "buckwheat flour",
     "buckwheat noodle",
     "buckwheat noodles",
+    # Buckwheat in Chinese / Japanese / Korean (TODO(review))
+    "荞麦", "荞麦面", "そば", "蕎麦", "메밀", "메밀면",
 )
 
 CATEGORY = Category(
@@ -116,5 +167,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )

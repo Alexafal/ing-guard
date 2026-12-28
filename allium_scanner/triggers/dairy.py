@@ -52,6 +52,15 @@ DIRECT = (
     "milch", "kase", "sahne", "joghurt",
     # Vietnamese (TODO(review))
     "sua", "pho mai", "bo", "kem", "sua chua",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "奶", "牛奶", "奶酪", "芝士", "起司", "黄油", "奶油", "淡奶油",
+    "鲜奶油", "酸奶", "优格", "乳糖", "乳清", "酪蛋白", "奶粉", "炼乳",
+    "牛乳", "ミルク", "チーズ", "バター", "クリーム", "生クリーム",
+    "ヨーグルト", "ホエイ", "カゼイン", "練乳", "粉乳", "乳製品",
+    "우유", "밀크", "치즈", "버터", "크림", "생크림", "요거트", "요구르트",
+    "유당", "유청", "카제인", "분유", "연유", "버터밀크",
+    "นม", "นมสด", "นมวัว", "ชีส", "เนย", "ครีม", "โยเกิร์ต", "แลคโตส",
+    "เวย์", "เคซีน", "นมผง", "นมข้น", "เนยสด", "วิปครีม",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -110,6 +119,16 @@ EXCLUSIONS = (
     "cocoa butter",  # fat from cocoa, not dairy butter
     "shea butter",  # fat from shea, not dairy butter
     "peanut butter",  # nut paste, not dairy butter
+    # Chinese / Japanese / Korean / Thai plant milks and nut butters (TODO(review))
+    "椰奶", "杏仁奶", "豆奶", "豆乳", "燕麦奶", "米奶", "牛油果",
+    "ココナッツミルク", "アーモンドミルク", "オーツミルク", "ライスミルク",
+    "ピーナッツバター", "カカオバター", "シアバター",
+    "두유", "코코넛밀크", "아몬드밀크", "오트밀크", "라이스밀크",
+    "땅콩버터", "땅콩 버터",
+    "นมถั่วเหลือง", "นมข้าว", "นมมะพร้าว", "นมอัลมอนด์", "นมโอ๊ต",
+    "นมข้าวโพด", "เนยถั่ว", "เนยโกโก้",
+    # Guard: Thai "ขนม" (snack/dessert) contains the letters "นม".
+    "ขนม",
 )
 
 CATEGORY = Category(
@@ -120,5 +139,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )

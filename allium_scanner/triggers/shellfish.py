@@ -57,6 +57,18 @@ DIRECT = (
     "oktopus",
     # Vietnamese (TODO(review))
     "tom", "cua", "muc", "so",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "虾", "虾仁", "虾皮", "虾酱", "蟹", "螃蟹", "龙虾", "小龙虾",
+    "牡蛎", "生蚝", "蚝油", "蛤蜊", "花甲", "扇贝", "贝类", "贻贝",
+    "青口", "鱿鱼", "墨鱼", "章鱼", "海鲜",
+    "エビ", "えび", "海老", "カニ", "かに", "ロブスター", "貝", "貝類",
+    "ホタテ", "牡蠣", "アサリ", "ムール貝", "イカ", "タコ", "オマール海老",
+    "새우", "새우젓", "대하", "꽃게", "대게", "킹크랩", "랍스터", "게살",
+    "게장", "조개", "바지락", "홍합", "가리비", "굴", "굴소스", "생굴",
+    "석화", "오징어", "문어", "낙지", "주꾸미", "해산물", "조개류", "전복",
+    "กุ้ง", "กุ้งสด", "กุ้งแห้ง", "ปู", "ปูทะเล", "ปูนิ่ม", "ปูม้า", "ปูไข่",
+    "กั้ง", "หอย", "หอยนางรม", "หอยแมลงภู่", "หอยเชลล์", "หอยลาย",
+    "หอยแครง", "ปลาหมึก", "หมึก", "กะปิ", "น้ำมันหอย", "ซอสหอยนางรม",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -89,7 +101,10 @@ CONTEXT = {
     "cross-contact": "cross-contact warning: ask the kitchen",
 }
 
-EXCLUSIONS = ()
+EXCLUSIONS = (
+    # "蟹味菇" is a mushroom (shimeji), not crab.
+    "蟹味菇",
+)
 
 CATEGORY = Category(
     key="shellfish",
@@ -99,5 +114,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )

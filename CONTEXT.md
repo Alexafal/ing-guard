@@ -50,3 +50,12 @@ PROJECT UPDATE: Slice 9 account export and deletion. Rules:
 - Delete needs a signed-in session, a valid CSRF token, and the password.
 - Deleting an account deletes the user and all sessions (ON DELETE CASCADE),
   clears the session cookie, and shows a confirmation page.
+
+PROJECT UPDATE: Slice 9 Step E native terms. Rules:
+- Allergen categories include native-script terms for zh, ja, ko, th and list
+  those languages so coverage stays full for their scripts.
+- New terms are marked TODO(review) until a native speaker checks them.
+- Native exclusions guard false positives, for example Thai "ขนม" (snack),
+  Thai "ไข่มุก" (tapioca pearls), Korean "들깨" (perilla), Chinese "蟹味菇"
+  (shimeji mushroom), and plant milks / nut butters.
+- Thai generic nut/bean word "ถั่ว" is HIDDEN (CHECK), not DIRECT (RISKY).

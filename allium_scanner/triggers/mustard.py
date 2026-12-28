@@ -29,6 +29,13 @@ DIRECT = (
     "senf", "senfkorn",
     # Vietnamese (TODO(review))
     "hat cai", "dau cai",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "芥末", "黄芥末", "芥末酱", "芥末籽", "芥菜", "芥籽",
+    "マスタード", "からし", "カラシ", "辛子", "洋からし", "粒マスタード",
+    "和からし", "練りからし",
+    "겨자", "겨자소스", "겨자기름", "겨자씨", "연겨자", "황겨자",
+    "มัสตาร์ด", "เมล็ดมัสตาร์ด", "น้ำมันมัสตาร์ด", "ผงมัสตาร์ด",
+    "มัสตาร์ดเหลือง",
 )
 
 HIDDEN = {
@@ -76,5 +83,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )

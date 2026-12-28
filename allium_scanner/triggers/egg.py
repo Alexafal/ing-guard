@@ -39,6 +39,13 @@ DIRECT = (
     "ei", "eier", "eigelb", "eiweiss",
     # Vietnamese (TODO(review))
     "trung", "long do", "long trang",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "蛋", "鸡蛋", "鸭蛋", "咸蛋", "皮蛋", "蛋黄", "蛋清", "蛋液",
+    "卵", "たまご", "玉子", "卵黄", "卵白", "全卵", "ゆで卵", "生卵",
+    "温泉卵",
+    "계란", "달걀", "노른자", "흰자", "난황", "난백",
+    "ไข่", "ไข่ไก่", "ไข่แดง", "ไข่ขาว", "ไข่เป็ด", "ไข่ต้ม", "ไข่เจียว",
+    "ไข่ทอด", "ไข่ลวก",
 )
 
 HIDDEN = {
@@ -84,6 +91,8 @@ EXCLUSIONS = (
     "eggplant",
     "egg plant",
     "egg cream",  # contains no egg
+    # Tapioca pearls (bubble tea) are called "ไข่มุก" in Thai.
+    "ไข่มุก",
 )
 
 CATEGORY = Category(
@@ -94,5 +103,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )

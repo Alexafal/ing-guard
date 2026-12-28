@@ -48,6 +48,16 @@ DIRECT = (
     "sojasauce",
     # Vietnamese (TODO(review))
     "dau nanh", "tuong",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "大豆", "黄豆", "毛豆", "豆腐", "豆浆", "豆豉", "味噌", "纳豆",
+    "酱油", "生抽", "老抽", "豆油", "腐竹", "豆干", "豆皮", "豆奶",
+    "黄豆酱",
+    "枝豆", "豆乳", "納豆", "醤油", "しょうゆ", "きな粉", "きなこ",
+    "油揚げ", "厚揚げ", "湯葉", "たまり醤油", "おから", "豆もやし",
+    "대두", "두부", "두유", "된장", "간장", "청국장", "낫토", "미소",
+    "콩나물", "메주", "순두부", "유부", "콩기름",
+    "ถั่วเหลือง", "ซีอิ๊ว", "เต้าหู้", "นมถั่วเหลือง", "มิโซะ", "นัตโตะ",
+    "เต้าเจี้ยว", "น้ำมันถั่วเหลือง", "ถั่วแระญี่ปุ่น",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -62,6 +72,11 @@ HIDDEN = {
     "shortening": "often soybean oil",
     "vegetable oil": "often soybean oil",
     "protein bar": "often soy protein",
+    # Korean bean words and Thai soybean pastes (TODO(review))
+    "콩": "Korean word for bean; often soybean",
+    "고추장": "often contains soybean",
+    "쌈장": "soybean paste",
+    "ซอสเต้าเจี้ยว": "fermented soybean sauce",
 }
 
 CONTEXT = {
@@ -89,5 +104,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )

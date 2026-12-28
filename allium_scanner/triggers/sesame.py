@@ -34,6 +34,12 @@ DIRECT = (
     "sesam", "sesamol", "sesampaste",
     # Vietnamese (TODO(review))
     "me", "dau me",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "芝麻", "胡麻", "芝麻酱", "芝麻油", "香油", "麻酱",
+    "ごま", "ゴマ", "ごま油", "練りごま", "ねりごま", "すりごま",
+    "いりごま", "白ごま", "黒ごま",
+    "참깨", "참기름", "깨소금", "통깨", "깨", "흑임자",
+    "เมล็ดงา", "น้ำมันงา", "งาขาว", "งาดำ", "ซอสงา", "ทาฮินี", "งาบด",
     # TODO(review): confidence for Indonesian terms.
 )
 
@@ -65,7 +71,10 @@ CONTEXT = {
     "cross-contact": "cross-contact warning: ask the kitchen",
 }
 
-EXCLUSIONS = ()
+EXCLUSIONS = (
+    # Korean perilla seed ("들깨") contains "깨" but is not sesame.
+    "들깨",
+)
 
 CATEGORY = Category(
     key="sesame",
@@ -75,5 +84,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )

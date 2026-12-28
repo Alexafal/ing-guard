@@ -37,6 +37,16 @@ DIRECT = (
     "mandel", "haselnuss", "walnuss", "pistazie", "kastanie",
     # Vietnamese (TODO(review))
     "hat", "dieu", "oc cho",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "坚果", "杏仁", "腰果", "核桃", "榛子", "开心果", "碧根果",
+    "夏威夷果", "板栗", "栗子", "松子", "巴旦木",
+    "ナッツ", "アーモンド", "カシューナッツ", "クルミ", "ピスタチオ",
+    "ヘーゼルナッツ", "マカダミア", "栗", "くり", "松の実",
+    "ピーカンナッツ", "ブラジルナッツ",
+    "견과", "견과류", "아몬드", "캐슈넛", "호두", "피스타치오",
+    "헤이즐넛", "마카다미아", "잣", "밤", "피칸",
+    "อัลมอนด์", "เม็ดมะม่วงหิมพานต์", "วอลนัท", "พิสตาชิโอ",
+    "เฮเซลนัต", "แมคคาเดเมีย", "เกาลัด", "เมล็ดสน", "พีแคน",
     # TODO(review): coconut is treated differently as a tree nut across
     # jurisdictions. It is left out of this list until you decide.
 )
@@ -56,6 +66,8 @@ HIDDEN = {
     "granola": "often contains nuts",
     "mixed nuts": "mixed tree nuts",
     "nut oil": "tree nut oil",
+    # Thai word for nut or bean; can mean tree nut (TODO(review))
+    "ถั่ว": "Thai word for nut or bean; can mean tree nut",
 }
 
 CONTEXT = {
@@ -78,6 +90,11 @@ EXCLUSIONS = (
     "nutmeg",
     "butternut",
     "butternut squash",
+    # Nutmeg and butternut in Chinese / Japanese / Korean / Thai (TODO(review))
+    "肉豆蔻", "奶油南瓜",
+    "ナツメグ", "バターナッツ",
+    "육두구", "버터넛",
+    "ลูกจันทน์เทศ", "บัตเตอร์นัต",
 )
 
 CATEGORY = Category(
@@ -88,5 +105,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )

@@ -27,6 +27,12 @@ DIRECT = (
     "nocciolina", "noccioline",
     # Vietnamese (TODO(review))
     "dau phong", "lac",
+    # Chinese / Japanese / Korean / Thai (TODO(review))
+    "花生", "落花生", "花生酱", "花生油",
+    "ピーナッツ", "ピーナツ", "ピーナッツバター", "ピーナツバター",
+    "ピーナッツオイル",
+    "땅콩", "땅콩버터", "땅콩기름",
+    "ถั่วลิสง", "น้ำมันถั่วลิสง", "เนยถั่ว", "ซอสถั่ว",
 )
 
 HIDDEN = {
@@ -45,6 +51,9 @@ HIDDEN = {
     "mixed nuts": "may include peanuts",
     "kacang": "often peanut in Indonesian cooking",
     # TODO(review): "kacang" can mean other nuts or beans.
+    # Thai word for nut or bean; can mean peanut (TODO(review))
+    "ถั่ว": "Thai word for nut or bean; can mean peanut",
+    "สะเต๊ะ": "satay is usually served with peanut sauce",
 }
 
 CONTEXT = {
@@ -74,5 +83,5 @@ CATEGORY = Category(
     hidden=HIDDEN,
     context=CONTEXT,
     exclusions=EXCLUSIONS,
-    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'vi'),
+    languages=('en', 'id', 'fr', 'es', 'it', 'de', 'zh', 'ja', 'ko', 'th', 'vi'),
 )
